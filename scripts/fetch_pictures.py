@@ -28,7 +28,7 @@ def main():
     (a.raw / "pictures").mkdir(exist_ok=True)
     jobs = []
     for s in json.loads((a.raw / "squares.json").read_text()):
-        if (a.part and s["part"] != a.part) or not (a.raw / f"images_{s['id']:02d}.json").exists():
+        if (a.part and s["part"] != a.part) or not all((a.raw / f.format(s["id"])).exists() for f in ("images_{:02d}.json", "green_{:02d}.npz")):
             continue
         look = json.loads((a.raw / f"images_{s['id']:02d}.json").read_text())
         clear = np.load(a.raw / f"green_{s['id']:02d}.npz")["clear"]

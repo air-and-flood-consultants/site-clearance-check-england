@@ -296,8 +296,12 @@ def _words(out: dict, applied, now):
     elif a == "cannot tell":
         text = f"Cannot tell. {out.pop('why')}"
     else:
-        r = [r for r in out["seasons"] if r["lost_share"] is not None]
-        text = f"No sudden lasting loss of green cover seen from {r[0]['season']} to {r[-1]['season']}." if r else "No sudden lasting loss of green cover seen."
+        r, least = [r for r in out["seasons"] if r["lost_share"] is not None], settings()["share"]
+        when = f" from {r[0]['season']} to {r[-1]['season']}" if r else ""
+        text = f"No sudden lasting loss of green cover on {least:.0%} of the site or more seen{when}."
+        top = max(r, key=lambda v: v["lost_share"], default=None)
+        if top and top["lost_share"] >= 0.1:
+            text += f" The most in one season was {top['lost_share']:.0%}, in {top['season']}. " + ("That is only a few squares of 10 metres, too few to call a loss." if top["lost_share"] >= least else "That is too small a share for us to call a loss, but look at the pictures of that season.")
         text += " Small losses, single trees and hedges can be missed."
     out["says"] = text
 

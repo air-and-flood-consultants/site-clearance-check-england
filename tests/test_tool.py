@@ -86,6 +86,12 @@ def test_what_is_not_a_loss():
         assert "can be missed" in r["says"]
 
 
+def test_a_loss_on_a_small_share_is_said_but_not_called():
+    r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, part=0.15))
+    assert r["answer"] == "no lasting loss seen" and "The most in one season was 15%, in 2023. That is too small a share" in r["says"]
+    assert "The most in one season" not in ask(Sky())["says"]
+
+
 def test_a_fall_that_came_back_is_a_note_and_not_a_loss():
     r = ask(Sky(lambda d: 20 if d[:4] == "2022" else 80))
     assert r["answer"] == "no lasting loss seen" and any("In 2022 much of the site was less green, and it had come back" in w for w in r["warnings"])

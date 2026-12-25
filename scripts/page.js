@@ -54,7 +54,8 @@ if(applied){const s2=side(q.between,applied);t+={before:` That is before the app
 else t+=' There were too few clear images to narrow the dates down.';if(q.other_seasons.length)t+=` More went in ${q.other_seasons.join(' and ')}. Together that is ${pct(q.share_with_other_seasons)} of the site.`}
 else if(a==='fall in the latest season only'){const r=o.seasons[o.seasons.length-1];t=`${pct(r.fell_share)} of the site was much less green in ${r.season} than in the seasons before. It takes another season to know whether that lasts.`}
 else if(a==='cannot tell')t='Cannot tell. '+o.why;
-else{const r=o.seasons.filter(v=>v.lost_share!=null);t=r.length?`No sudden lasting loss of green cover seen from ${r[0].season} to ${r[r.length-1].season}.`:'No sudden lasting loss of green cover seen.';t+=' Small losses, single trees and hedges can be missed.'}o.says=t;return o}
+else{const r=o.seasons.filter(v=>v.lost_share!=null);t=`No sudden lasting loss of green cover on ${pct(S.share)} of the site or more seen${r.length?` from ${r[0].season} to ${r[r.length-1].season}`:''}.`;
+const top=r.reduce((p,q)=>!p||q.lost_share>p.lost_share?q:p,null);if(top&&top.lost_share>=.1)t+=` The most in one season was ${pct(top.lost_share)}, in ${top.season}. `+(top.lost_share>=S.share?'That is only a few squares of 10 metres, too few to call a loss.':'That is too small a share for us to call a loss, but look at the pictures of that season.');t+=' Small losses, single trees and hedges can be missed.'}o.says=t;return o}
 
 const near=(d,y)=>`${y-2}-06-01`<=d&&d<=`${y}-09-30`;  // whether an image helps to date a loss first seen in that season
 const inEngland=(x,y)=>insideOf(DATA.england,x,y);
