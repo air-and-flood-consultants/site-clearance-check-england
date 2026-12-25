@@ -1,0 +1,274 @@
+"""The tool on made-up ground where the right answer is known. Nothing here uses the internet."""
+
+import csv
+import json
+
+import numpy as np
+import pytest
+import requests
+
+from site_clearance import cli, images, model, note, outline, tool
+
+SURREY = "51.2, -0.1"
+TODAY = "2026-12-25"
+
+
+class Sky:
+    """Images on the 10th and 25th of every month. ``site`` and ``land`` give the greenness on a date."""
+
+    def __init__(self, site=lambda d: 80, land=lambda d: 80, where=SURREY, hectares=2.0, part=1.0, veiled=(), hidden=(), files=("red",)):
+        self.site, self.land, self.part, self.veiled, self.hidden, self.files = site, land, part, veiled, hidden, files
+        self.shape, self.kept = outline.move(outline.read(where, hectares)[0], 4326, 32630), {}
+
+    def search(self, lon, lat, start, end, cloud):
+        days = [f"{y}-{m:02d}-{d}" for y in range(2018, 2027) for m in range(1, 13) for d in (10, 25)]
+        return [{"id": d, "date": d, "cloud": 5.0, "tile": "30UXB", "epsg": 32630, "baseline": "05.00", "shift": 0, "corner": [600000, 5700000], "files": dict.fromkeys(self.files, "")} for d in days if start <= d <= end]
+
+    def _inside(self, b):
+        if tuple(b) not in self.kept:
+            self.kept[tuple(b)] = self._mask(b)
+        return self.kept[tuple(b)]
+
+    def _mask(self, b):
+        inside, _ = model.masks((round((b[3] - b[1]) / 10), round((b[2] - b[0]) / 10)), b[0], b[3], self.shape)
+        k = np.flatnonzero(inside)
+        out = np.zeros(inside.size, bool)
+        out[k[: round(len(k) * self.part)]] = True
+        return inside, out.reshape(inside.shape)
+
+    def clear_view(self, v, b):
+        inside, _ = self._inside(b)
+        return np.full(inside.shape, not any(v["date"].startswith(h) for h in self.hidden))
+
+    def greenness(self, v, b, clear):
+        if v["date"] in self.veiled:
+            return None
+        _, gone = self._inside(b)
+        g = np.where(gone, self.site(v["date"]), self.land(v["date"]))
+        return np.where(clear, g, images.NO_VIEW).astype("u1")
+
+    def read(self, v, name, b, metres, bands=1):
+        return np.full((3, *self._inside(b)[0].shape), 90, "u1")
+
+
+def ask(sky, applied=None, where=SURREY, hectares=2.0, **k):
+    return tool.check(where, hectares, applied, today=TODAY, source=sky, **k)
+
+
+def test_a_cleared_site_is_dated_and_measured():
+    r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, part=0.6), "2023-06-01")
+    q = r["loss"]
+    assert r["answer"] == "lasting loss" and q["season"] == 2023 and q["between"] == ["2022-11-10", "2022-12-10"]
+    assert q["share_of_site"] == pytest.approx(0.6, abs=0.01) and q["hectares"] == pytest.approx(1.2, abs=0.05)
+    assert "loss of green cover on 60% of the site" in r["says"] and "between the images of 10 November 2022 and 10 December 2022" in r["says"]
+    assert "That is after 30 January 2020." in r["says"] and "That is before the application of 1 June 2023." in r["says"]
+
+
+@pytest.mark.parametrize("applied, words", [("2022-06-01", "That is after the application"), ("20/11/2022", "lies between those two images, so this cannot say which came first")])
+def test_the_application_date(applied, words):
+    assert words in ask(Sky(lambda d: 80 if d < "2022-11-20" else 15), applied)["says"]
+
+
+def test_thirty_january_2020():
+    for gone, side in (("2019-11-15", "before"), ("2020-01-15", "around"), ("2020-02-15", "after")):
+        r = ask(Sky(lambda d: 80 if d < gone else 15))
+        assert r["loss"]["against_30_january_2020"] == side, gone
+
+
+def test_what_is_not_a_loss():
+    crops = lambda d: 80 if (d[5:7] in ("04", "05") if int(d[:4]) % 2 else d[5:7] in ("08", "09", "07")) else 20  # noqa: E731
+    dry = lambda d: 25 if d[:4] == "2022" else 80  # noqa: E731
+    for name, sky in {"unchanged": Sky(), "crops": Sky(crops), "a dry year here and around": Sky(dry, dry), "winter": Sky(lambda d: 80 if "04" <= d[5:7] <= "09" else 20)}.items():
+        r = ask(sky)
+        assert r["answer"] == "no lasting loss seen" and "from 2020 to 2025" in r["says"], name
+        assert "can be missed" in r["says"]
+
+
+def test_a_fall_that_came_back_is_a_note_and_not_a_loss():
+    r = ask(Sky(lambda d: 20 if d[:4] == "2022" else 80))
+    assert r["answer"] == "no lasting loss seen" and any("In 2022 much of the site was less green, and it had come back" in w for w in r["warnings"])
+
+
+def test_the_latest_season_needs_another():
+    r = ask(Sky(lambda d: 80 if d < "2026-02-01" else 15))
+    assert r["answer"] == "fall in the latest season only" and "It takes another season" in r["says"] and "loss" not in r
+
+
+def test_ground_that_stays_fairly_green_is_called_a_fall():
+    r = ask(Sky(lambda d: 85 if d < "2022-11-20" else 55))
+    assert "A lasting fall in green cover" in r["says"] and any("still fairly green afterwards (55" in w for w in r["warnings"])
+
+
+def test_cannot_tell():
+    assert "there was little to lose" in ask(Sky(lambda d: 15))["says"]
+    r = ask(Sky(hidden=("2021", "2023")))
+    assert r["answer"] == "cannot tell" and "2021, 2023" in r["says"]
+    assert "There was no clear view" in ask(Sky(hidden=("20",)))["says"]
+    r = ask(Sky(hectares=0.06), hectares=0.06)
+    assert r["answer"] == "cannot tell" and "0.06 hectares" in r["says"] and "seasons" not in r
+    for width, words in ((0.00012, "about 10 metres wide or less"), (0.000001, "too coarse")):
+        strip = f"POLYGON((-0.1 51.2,-0.1 51.21,{-0.1 + width} 51.21,{-0.1 + width} 51.2,-0.1 51.2))"
+        assert words in ask(Sky(), where=strip, hectares=None)["says"]
+    pieces = "MULTIPOLYGON(" + ",".join(f"(({x} 51.2,{x} 51.20004,{x + .00006} 51.20004,{x + .00006} 51.2,{x} 51.2))" for x in np.arange(-0.1, -0.09, 0.00012)) + ")"
+    assert "10 metres" in ask(Sky(), where=pieces, hectares=None)["says"]
+
+
+def test_one_season_without_a_view_is_said():
+    r = ask(Sky(hidden=("2021",)))
+    assert r["answer"] == "no lasting loss seen" and any("Too few clear views in 2021" in w for w in r["warnings"])
+
+
+def test_a_small_site_has_a_warning():
+    r = ask(Sky(hectares=0.3), hectares=0.3)
+    assert any("small site" in w for w in r["warnings"])
+    assert not any("small site" in w for w in ask(Sky())["warnings"])
+
+
+def test_a_veiled_image_is_not_used():
+    bad = ("2022-11-10", "2022-12-10")
+    r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, veiled=bad))
+    assert not set(bad) & set(r["loss"]["between"])
+
+
+@pytest.mark.parametrize("where, hectares, words", [
+    ("51.48, -3.18", 2, "not in England"), ("55.95, -3.19", 2, "not in England"), ("50.2, -1.0", 2, "not in England"), ("48.85, 2.35", 2, "not in England|not a file"),
+    (SURREY, 150, "takes up to 100"), (SURREY, None, "A point is not a site"), (SURREY, -1, "above nought"), ("PE13", 1, "not a file, an outline, a full postcode"),
+    ("", None, "Give a site"), ("nowhere.geojson", None, "There is no file"), ("site.shp", None, "Save the outline as GeoJSON or KML"), ("LINESTRING(0 51,0 52)", None, "not a file"),
+    ('{"type":"LineString","coordinates":[[0,51],[0,52]]}', None, "no closed outline"), ("{broken", None, "could not be read"), ("<kml></kml>", None, "no closed outline"),
+])
+def test_it_says_no_in_plain_words(where, hectares, words):
+    with pytest.raises((outline.CannotAnswer), match=words):
+        tool.check(where, hectares, today=TODAY, source=Sky())
+
+
+def test_the_outline_of_england_can_be_cut_everywhere():
+    land = outline.england()
+    assert land.is_valid
+    lon, lat = -3.60283, 50.53347  # on the Teign, where the simplified outline crosses itself
+    square = outline.read(f"{lat}, {lon}", 4)[0]
+    assert 0 < square.intersection(land).area <= square.area
+
+
+def test_dates_it_refuses():
+    for applied, words in (("2027-03-01", "in the future"), ("2018-05-01", "start in 2018"), ("soon", "not a date"), ("31/02/2024", "not a date")):
+        with pytest.raises(outline.CannotAnswer, match=words):
+            ask(Sky(), applied)
+
+
+def test_outlines_in_every_form(tmp_path):
+    ll = outline.read(SURREY, 2)[0]
+    grid = outline.move(ll, 4326, 27700)
+    e, n = grid.centroid.x, grid.centroid.y
+    ring = " ".join(f"{x},{y},0" for x, y in ll.exterior.coords)
+    hole = " ".join(f"{x},{y}" for x, y in outline.read(SURREY, 0.5)[0].exterior.coords)
+    kml = f'<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>{ring}</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>{hole}</coordinates></LinearRing></innerBoundaryIs></Polygon></Placemark></kml>'
+    (tmp_path / "a.kml").write_text(kml)
+    from shapely.geometry import mapping
+
+    feature = {"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::27700"}}, "features": [{"type": "Feature", "properties": {}, "geometry": mapping(grid)}]}
+    (tmp_path / "b.geojson").write_text(json.dumps(feature), encoding="utf-8-sig")
+    for site, size, want in ((str(tmp_path / "a.kml"), None, 1.5), (str(tmp_path / "b.geojson"), None, 2), (ll.wkt, None, 2), (json.dumps(mapping(ll)), None, 2), (f"{e:.0f}, {n:.0f}", 2, 2)):
+        g, how = outline.read(site, size)
+        assert outline.move(g, 4326, 27700).area / 1e4 == pytest.approx(want, rel=0.01), site[:40]
+        assert g.centroid.distance(ll.centroid) < 1e-4
+    assert "not the real outline" in how
+
+
+def test_a_postcode_is_read_whole(monkeypatch):
+    asked = []
+
+    class Answer:
+        status_code = 200
+
+        def json(self):
+            return {"result": {"longitude": 0.16, "latitude": 52.66}}
+
+    monkeypatch.setattr(requests, "get", lambda url, timeout: asked.append(url) or Answer())
+    outline.read("pe131aa", 1)
+    assert asked == ["https://api.postcodes.io/postcodes/PE131AA"]
+    monkeypatch.setattr(requests, "get", lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError()))
+    with pytest.raises(ConnectionError, match="postcode service did not answer"):
+        outline.read("PE13 1AA", 1)
+
+
+def test_the_brightness_shift_is_read_from_the_numbers():
+    red, nir, clear = np.full((20, 20), 400, "u2"), np.full((20, 20), 2800, "u2"), np.ones((20, 20), bool)
+    for add, label in ((0, 0), (0, 1000), (1000, 1000)):  # the label is wrong in the second
+        got = images.greenness({"shift": label}, None, clear, lambda v, name, b, m, add=add: (red if name == "red" else nir) + add)
+        assert (got == 75).all(), (add, label)
+    assert images.greenness({"shift": 0}, None, clear, lambda *a: red + 700) is None  # a veil of cloud
+    assert images.greenness({"shift": 0}, None, clear, lambda *a: red * 0) is None
+    hidden = clear.copy()
+    hidden[0] = False
+    assert (images.greenness({"shift": 0}, None, hidden, lambda v, name, b, m: red if name == "red" else nir)[0] == images.NO_VIEW).all()
+
+
+def test_the_service_that_does_not_answer(monkeypatch):
+    monkeypatch.setattr(requests, "post", lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError()))
+    with pytest.raises(images.NoAnswer, match="search did not answer"):
+        tool.check(SURREY, 2, today=TODAY)
+
+
+def test_a_day_that_is_there_twice_is_used_once(monkeypatch):
+    def feature(i, base, applied, how="https://x/{}/{}.tif"):
+        a = {k: {"href": how.format(i, k)} for k in ("red", "nir", "scl", "visual")}
+        a["red"]["proj:transform"] = [10, 0, 600000, 0, -10, 5700000]
+        return {"id": i, "assets": a, "properties": {"datetime": "2022-06-01T11:00:00Z", "eo:cloud_cover": 3, "grid:code": "MGRS-30UXB", "s2:processing_baseline": base, "earthsearch:boa_offset_applied": applied, "proj:epsg": 32630}}
+
+    class Page:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"features": [feature("old", "04.00", False), feature("new", "05.10", True), feature("closed", "05.11", True, "s3://x/{}/{}.jp2")], "links": []}
+
+    monkeypatch.setattr(requests, "post", lambda *a, **k: Page())
+    got = images.search(-0.1, 51.2, "2022-06-01", "2022-06-01")
+    assert [(v["id"], v["shift"], v["tile"]) for v in got] == [("new", 0, "30UXB")]
+
+
+def test_the_steps_of_the_model():
+    days = ["2020-04-10", "2020-06-10", "2020-08-10"]
+    g = np.array([[[10, 80, 255]], [[60, 70, 255]], [[20, 90, 50]]], "u1")
+    assert np.array_equal(model.seasons(g, days, [2020])[0], [[60, 90, np.nan]], equal_nan=True)  # one view is not enough
+    assert model.pick(days + ["2020-04-20"], [0.85, 1, 0.5, 1], [0, 0, 0, 40]) == [3, 1]  # the clear one, and never one half hidden
+    assert model.when(g, days, np.ones((1, 3), bool), np.ones((1, 3), bool), 2021) is None
+
+
+def test_the_page_and_the_spreadsheet(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("PIL")
+    r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, files=("red", "visual")), pictures=True)
+    assert [p["date"][:4] for p in r["pictures"]] == ["2022", "2023"]
+    text = note.page(r)
+    assert text.count("data:image/png") == 2 and "cannot say who did it" in text and r["says"] in text and "needs another season" in text
+    monkeypatch.setattr(cli, "check", lambda *a, **k: dict(r))
+    assert cli.main(["check", SURREY, "--hectares", "2", "--csv", str(tmp_path / "s.csv"), "--note", str(tmp_path / "n.html")]) == 0
+    rows = list(csv.DictReader((tmp_path / "s.csv").open(encoding="utf-8-sig")))
+    assert len(rows) == 9 and all(v["caution"] == tool.NOTE and v["answer"] == r["says"] for v in rows)
+    assert "Still gone a season later" in capsys.readouterr().out
+    assert cli.main(["check", SURREY, "--csv", str(tmp_path / "no such folder" / "s.csv")]) == 3
+    assert "could not be written" in capsys.readouterr().err
+    note.write_csv(ask(Sky(hectares=0.06), hectares=0.06), tmp_path / "none.csv")
+    assert tool.NOTE in (tmp_path / "none.csv").read_text(encoding="utf-8-sig")
+
+
+def test_the_command_line_says_why_not(capsys):
+    assert cli.main(["check", "51.48, -3.18", "--hectares", "2"]) == 2
+    assert "not in England" in capsys.readouterr().err
+
+
+def test_the_assistant_gets_the_reason():
+    pytest.importorskip("mcp")
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from site_clearance import mcp_server
+
+    with pytest.raises(ToolError, match="not in England"):
+        mcp_server.check_site("51.48, -3.18", 2)
+
+
+def test_no_word_of_blame():
+    texts = [tool.NOTE, tool.LAW, tool.how_good()["words"]] + [ask(s)["says"] for s in (Sky(), Sky(lambda d: 80 if d < "2022-11-20" else 15))]
+    for t in texts:
+        for w in ("offence", "illegal", "unlawful", "breach", "guilty", "deliberate", "evidence of clearance"):
+            assert w not in t.lower(), (w, t)

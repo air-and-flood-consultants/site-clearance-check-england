@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from page import bars, render, table  # noqa: E402
-from site_clearance import tool  # noqa: E402
+from site_clearance import outline, tool  # noqa: E402
 
 GEOTIFF = "https://unpkg.com/geotiff@2.1.3/dist-browser/geotiff.js"
 GEOTIFF_SUM = "sha384-m5adk5PRgt3JjiYbYoG8oXxc3EgRFKc1aCBgKzyxqxnbYpdiAMlHkR0gVDp03Q/H"
@@ -48,7 +48,7 @@ def main():
     t, me = m["tool"], m["methods"]["peak3"]
     land = json.loads((ROOT / "data/england.geojson").read_text())["features"][0]["geometry"]
     polys = land["coordinates"] if land["type"] == "MultiPolygon" else [land["coordinates"]]
-    data = {"settings": tool.settings(), "how_good": tool.how_good()["words"], "note": tool.NOTE, "law": tool.LAW, "examples": json.loads((ROOT / "data/examples.json").read_text()), "england": polys}
+    data = {"settings": tool.settings(), "how_good": tool.how_good()["words"], "note": tool.NOTE, "law": tool.LAW, "edge": outline.EDGE, "part": outline.PART, "examples": json.loads((ROOT / "data/examples.json").read_text()), "england": polys}
     names = {"farmland": "Farmland", "meadow": "Meadow and grass", "mown": "Mown grass: pitches, golf, parks", "scrub": "Scrub and heath", "wood": "Woodland"}
     looked, kinds = t["looked_at"], t["no_change_by_land"]
     f = me["false"]

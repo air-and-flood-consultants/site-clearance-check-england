@@ -46,7 +46,8 @@ def search(lon: float, lat: float, start: str, end: str, cloud: float = 85, tile
         except (requests.RequestException, ValueError) as e:
             raise NoAnswer("The satellite image search did not answer. Check the internet connection, or try again later.") from e
         for f in page["features"]:
-            p, a = f["properties"], f["assets"]
+            # a few entries point to files that cannot be read without an account: leave those out
+            p, a = f["properties"], {k: v for k, v in f["assets"].items() if v["href"].startswith("https://") and v["href"].endswith(".tif")}
             if any(k not in a for k in ("red", "nir", "scl")):
                 continue
             base = str(p.get("s2:processing_baseline") or "00.00")
@@ -110,11 +111,16 @@ def green_of(red: np.ndarray, nir: np.ndarray, clear: np.ndarray, shift: int) ->
     return np.where(clear & (red > 0) & (nir > 0), v, NO_VIEW).astype("u1")
 
 
-def greenness(image: dict, bounds, clear: np.ndarray) -> np.ndarray | None:
+def veiled(dark: float, shift: int) -> bool:
+    """True if there is nothing to see, or a veil of cloud lies over the ground. ``shift`` is the true one."""
+    return dark == 0 or (dark - shift) / 1e4 > HAZE
+
+
+def greenness(image: dict, bounds, clear: np.ndarray, reader=read) -> np.ndarray | None:
     """Greenness (NDVI) from 0 to 100 as whole numbers, 255 where there is no clear view. None if the image is veiled by cloud that its own cloud map missed."""
-    red = read(image, "red", bounds, 10)
+    red = reader(image, "red", bounds, 10)
     dark = darkest(red)
     shift = true_shift(dark, image["shift"])
-    if dark == 0 or (dark - shift) / 1e4 > HAZE:
+    if veiled(dark, shift):
         return None
-    return green_of(red, read(image, "nir", bounds, 10), clear, shift)
+    return green_of(red, reader(image, "nir", bounds, 10), clear, shift)

@@ -31,11 +31,35 @@ def again(f, *a, **k):
     return None
 
 
+def sites_of(s: dict):
+    import geopandas as gpd
+
+    d = gpd.read_file(Path(__file__).resolve().parents[1] / "data/test_sites.geojson")
+    return d[d.square == s["id"]]
+
+
+def window(shp, s: dict):
+    """Rows and columns of the land around a site, on whole 20 metre pixels."""
+    left, _, _, top = s["bounds"]
+    x0, y0, x1, y1 = shp.bounds
+    return (max(int((top - y1) // 20 * 2) - 30, 0), min(int((top - y0) // 20 * 2) + 32, 1024)), (max(int((x0 - left) // 20 * 2) - 30, 0), min(int((x1 - left) // 20 * 2) + 32, 1024))
+
+
+def darkness(red: np.ndarray, sites, s: dict) -> list:
+    """The darkest tenth of the red light around each site, as in the file. With it ``score.py`` leaves veiled images out, as the tool does."""
+    out = []
+    for shp in sites.geometry.to_crs(s["epsg"]):
+        (r0, r1), (c0, c1) = window(shp, s)
+        v = im.darkest(red[r0:r1, c0:c1])
+        out.append(round(v))
+    return out
+
+
 def one(raw: Path, s: dict, pool):
     path = raw / f"green_{s['id']:02d}.npz"
     if path.exists():
         return
-    t0, b = time.time(), s["bounds"]
+    t0, b, mine = time.time(), s["bounds"], sites_of(s)
     lon, lat = Transformer.from_crs(s["epsg"], 4326, always_xy=True).transform((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
     months = defaultdict(list)
     for v in im.search(lon, lat, "2018-01-01", "2026-12-24", 80, s["tile"]):
@@ -58,18 +82,19 @@ def one(raw: Path, s: dict, pool):
         wet = again(im.read, v, "swir16", b, 20) if "swir16" in v["files"] else None
         if red is None or nir is None or red.shape != (1024, 1024):
             return None
-        seen = c & (red > 0) & (nir > 0)
-        green = np.where(seen, np.round(np.clip(im.index(nir, red, v["shift"]), 0, 1) * 100), 255).astype("u1")
+        v["shift"] = im.true_shift(im.darkest(red), v["shift"])  # the label in the archive is often wrong
+        seen, green, dark = c & (red > 0) & (nir > 0), im.green_of(red, nir, c, v["shift"]), darkness(red, mine, s)
         if wet is None:
-            return green, np.full((512, 512), 255, "u1")
+            return green, np.full((512, 512), 255, "u1"), dark
         n20 = nir.reshape(512, 2, 512, 2).mean((1, 3))
-        return green, np.where(seen[::2, ::2], np.round(im.index(n20, wet, v["shift"]) * 100 + 100), 255).astype("u1")
+        return green, np.where(seen[::2, ::2], np.round(im.index(n20, wet, v["shift"]) * 100 + 100), 255).astype("u1"), dark
 
     out = list(pool.map(bands, take))
     ok = [i for i, o in enumerate(out) if o is not None]
     np.savez_compressed(path, green=np.stack([out[i][0] for i in ok]), wet=np.stack([out[i][1] for i in ok]), dates=np.array([take[i][1] for i in ok]),
                         clear=np.array([round(float(take[i][0]), 3) for i in ok]))
     (raw / f"images_{s['id']:02d}.json").write_text(json.dumps([take[i][2] for i in ok]))
+    (raw / f"dark_{s['id']:02d}.json").write_text(json.dumps({site: [out[i][2][j] for i in ok] for j, site in enumerate(mine.site)}))
     print(s["id"], s["council"], len(look), "looked at,", len(ok), "kept,", f"{path.stat().st_size / 1e6:.0f} MB, {time.time() - t0:.0f} s", flush=True)
 
 

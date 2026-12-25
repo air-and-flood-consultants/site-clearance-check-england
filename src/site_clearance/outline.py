@@ -8,15 +8,20 @@ import xml.etree.ElementTree as ET
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
 import requests
 import shapely
 from pyproj import Transformer
 from shapely.geometry import MultiPolygon, Polygon, box, shape
-from shapely.ops import transform, unary_union
+from shapely.ops import unary_union
 
 HERE = Path(__file__).resolve().parent
 DATA = next(p for p in (HERE / "data", HERE.parents[1] / "data") if (p / "england.geojson").exists() or p == HERE.parents[1] / "data")
 POSTCODE = re.compile(r"^([A-Z]{1,2}[0-9][A-Z0-9]?) ?([0-9][A-Z]{2})$")
+
+
+EDGE = "Most of that site lies outside our outline of England, which is simplified to about 50 metres. It may be over the border, or on tidal land at the water's edge. The method was only tested on dry land in England."
+PART = "Part of the site lies outside our outline of England, which is simplified to about 50 metres. Tidal land and water can look like bare ground."
 
 
 class CannotAnswer(ValueError):
@@ -25,6 +30,11 @@ class CannotAnswer(ValueError):
 
 @lru_cache
 def england():
+    """The outline is simplified, and crosses itself in a few places until it is put right here."""
+    return shapely.make_valid(_england())
+
+
+def _england():
     return shape(json.loads((DATA / "england.geojson").read_text())["features"][0]["geometry"])
 
 
@@ -34,7 +44,7 @@ def _to(a: int, b: int):
 
 
 def move(g, a: int, b: int):
-    return transform(_to(a, b), g)
+    return shapely.transform(g, lambda p: np.column_stack(_to(a, b)(p[:, 0], p[:, 1])))
 
 
 def _polygons(g):
@@ -155,5 +165,5 @@ def must_be_in_england(g) -> str | None:
         raise CannotAnswer("That site is not in England. The rule on earlier clearance is in English planning law, and the method was only tested in England.")
     inside = g.intersection(land).area / g.area
     if inside < 0.5:
-        raise CannotAnswer("Most of that site lies outside England. The method was only tested in England.")
-    return "Part of the site lies outside our outline of England, which is simplified to about 50 metres." if inside < 0.98 else None
+        raise CannotAnswer(EDGE)
+    return PART if inside < 0.98 else None

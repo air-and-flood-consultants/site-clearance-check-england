@@ -150,6 +150,8 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
     pixels = int(inside.sum())
     if pixels < s["least_pixels"]:
         return {**base, "answer": "cannot tell", "says": f"Cannot tell. Only {pixels} squares of 10 metres have their middle inside the site, and at least {s['least_pixels']} are needed. It is too small or too narrow.", "warnings": warnings}
+    if model.depth(inside, bounds[0], bounds[3], shp) < 5:
+        return {**base, "answer": "cannot tell", "says": "Cannot tell. The site is about 10 metres wide or less, so every square of 10 metres is mixed with the land next to it.", "warnings": warnings}
     parts = _parts(found)
     with ThreadPoolExecutor(8) as pool:
         tell(f"Reading a clear image for each of {len(parts)} parts of seasons")

@@ -28,6 +28,14 @@ def masks(shape, left: float, top: float, outline, near: float = 20, far: float 
     return inside, (d >= near) & (d <= far)
 
 
+def depth(inside: np.ndarray, left: float, top: float, outline, metres: float = 10) -> float:
+    """How far from the edge the best placed pixel of the site is. Under 5 metres every pixel is mixed with the land next door."""
+    from shapely import distance, points
+
+    r, c = np.nonzero(inside)
+    return float(distance(outline.boundary, points(left + (c + 0.5) * metres, top - (r + 0.5) * metres)).max()) if len(r) else 0.0
+
+
 PARTS = (("04-01", "05-31"), ("06-01", "07-15"), ("07-16", "09-30"))
 """Spring, early summer, late summer. Winter wheat is green in the first, maize in the last."""
 

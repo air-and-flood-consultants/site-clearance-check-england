@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this tool, please cite it."
+title: "site-clearance-check-england: whether a site in England lost its green cover, when, and how much of it, from open satellite images, with tested error rates"
+authors:
+  - name: "Air & Flood Consultants"
+version: 0.1.0
+date-released: 2026-12-25
+license: Apache-2.0
+repository-code: "https://github.com/air-and-flood-consultants/site-clearance-check-england"
+keywords:
+  - biodiversity net gain
+  - site clearance
+  - planning application
+  - habitat baseline
+  - vegetation loss
+  - change detection
+  - Sentinel-2
+  - NDVI
+  - open data
+  - England

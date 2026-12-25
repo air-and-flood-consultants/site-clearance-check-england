@@ -60,16 +60,18 @@ function flat(ll){const k=Math.cos(ll[0][0][0][1]*Math.PI/180)*111320;return ll.
 async function check(ll,applied,say){const now=new Date().toISOString().slice(0,10),size=areaOf(toGrid(ll,ll[0][0][0][0]<0?32630:32631))/1e4,site={hectares:round(size,2)};
 if(applied&&applied>now)throw new CannotAnswer('That application date is in the future.');if(applied&&+applied.slice(0,4)<2019)throw new CannotAnswer('The images start in 2018, so nothing can be said for an application before 2019.');
 const pts=ll.flat(2);if(!pts.some(p=>inEngland(p[0],p[1])))throw new CannotAnswer('That site is not in England. The rule on earlier clearance is in English planning law, and the method was only tested in England.');
-if(pts.filter(p=>inEngland(p[0],p[1])).length<pts.length/2)throw new CannotAnswer('Most of that site lies outside England. The method was only tested in England.');
+const dry=pts.filter(p=>inEngland(p[0],p[1])).length;if(dry<pts.length/2)throw new CannotAnswer(DATA.edge);const edge=dry<pts.length?[DATA.part]:[];
 if(size>100)throw new CannotAnswer(`That outline is ${Math.round(size).toLocaleString('en-GB')} hectares. The tool takes up to 100. Check the outline, or split the site.`);
 if(size<S.least_hectares)return{site,warnings:[],answer:'cannot tell',says:`Cannot tell. The site is ${size.toFixed(2)} hectares, and under ${S.least_hectares} hectares the squares of 10 metres are too coarse.`};
 say('Looking for images');const r=ll[0][0],cx=mean(r.slice(1).map(p=>p[0])),cy=mean(r.slice(1).map(p=>p[1]));let found=await search(cx,cy,FIRST+'-04-01',now,80);if(!found.length)throw new CannotAnswer('The image search found nothing here.');
 const{v,polys,b}=tileFor(found,ll);found=found.filter(i=>i.tile===v.tile);const w=Math.round((b[2]-b[0])/10),h=Math.round((b[3]-b[1])/10),m=maskOf(polys,b,w,h);
 if(m.n<S.least_pixels)return{site,warnings:[],answer:'cannot tell',says:`Cannot tell. Only ${m.n} squares of 10 metres have their middle inside the site, and at least ${S.least_pixels} are needed. It is too small or too narrow.`};
+let deep=0;for(let i=0;i<h;i++)for(let j=0;j<w;j++)if(m.inside[i*w+j])deep=Math.max(deep,distanceTo(polys,b[0]+(j+.5)*10,b[3]-(i+.5)*10));
+if(deep<5)return{site,warnings:[],answer:'cannot tell',says:'Cannot tell. The site is about 10 metres wide or less, so every square of 10 metres is mixed with the land next to it.'};
 const groups={};for(const i of found)for(const[p,q]of PARTS)if(p<=i.date.slice(5)&&i.date.slice(5)<=q)(groups[i.date.slice(0,4)+p]=groups[i.date.slice(0,4)+p]||[]).push(i);
 const list=Object.keys(groups).sort().map(k=>groups[k]);let k=0;const step=(text,n)=>()=>say(`${text}: ${++k} of ${n}`);
 const got=await clearest(list,b,m,w,h,6,step('Reading clear images',list.length));if(!got.length)return{site,warnings:[],answer:'cannot tell',says:'Cannot tell. There was no clear view of the site.'};
-const st=stackOf(got),out=judge(st.g,st.d,m,now);out.site={...site,pixels:m.n};
+const st=stackOf(got),out=judge(st.g,st.d,m,now);out.site={...site,pixels:m.n};out.warnings.unshift(...edge);
 if(size<S.small_hectares)out.warnings.push(`This is a small site, only ${m.n} squares of 10 metres. The edges are blurred, so the share and the dates are rough.`);
 if(out.loss){const y=out.loss.season,mm={};for(const i of found)if(`${y-2}-06-01`<=i.date&&i.date<=`${y}-09-30`)(mm[i.date.slice(0,7)]=mm[i.date.slice(0,7)]||[]).push(i);const l2=Object.keys(mm).sort().map(q=>mm[q]);k=0;
 const more=await clearest(l2,b,m,w,h,4,step('Looking for the dates of the change',l2.length)),s2=stackOf(more),t=more.length?when(s2.g,s2.d,out.gone,m.around,y):null;out.loss.between=t?t.slice(0,2):null;if(t)out.loss.images_used=t[2]}

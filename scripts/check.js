@@ -24,7 +24,7 @@ async function search(lon,lat,start,end,cloud,tile){let body={collections:['sent
 fields:{include:['id','properties.datetime','properties.eo:cloud_cover','properties.grid:code','properties.s2:processing_baseline','properties.earthsearch:boa_offset_applied','properties.proj:epsg','assets.red.href','assets.nir.href','assets.scl.href','assets.visual.href','assets.red.proj:transform'],exclude:['links','geometry','bbox']}};
 if(tile)body.query['grid:code']={eq:'MGRS-'+tile};const best={};
 while(body){let page;try{const r=await fetch(SEARCH,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw 0;page=await r.json()}catch(e){throw new CannotAnswer('The satellite image search did not answer. Check the internet connection, or try again later.')}
-for(const f of page.features){const p=f.properties,a=f.assets;if(!a.red||!a.nir||!a.scl)continue;const base=String(p['s2:processing_baseline']||'00.00');
+for(const f of page.features){const p=f.properties,a={};for(const[k,v]of Object.entries(f.assets))if(/^https:.*\.tif$/.test(v.href))a[k]=v;if(!a.red||!a.nir||!a.scl)continue;const base=String(p['s2:processing_baseline']||'00.00');
 const o={id:f.id,date:p.datetime.slice(0,10),cloud:round(p['eo:cloud_cover'],1),tile:p['grid:code'].slice(5),epsg:p['proj:epsg'],baseline:base,shift:base>='04.00'&&!p['earthsearch:boa_offset_applied']?1000:0,corner:[a.red['proj:transform'][2],a.red['proj:transform'][5]],files:{red:a.red.href,nir:a.nir.href,scl:a.scl.href,visual:a.visual&&a.visual.href}};
 const k=o.tile+o.date,b=best[k];if(!b||o.baseline>b.baseline||(o.baseline===b.baseline&&o.id>b.id))best[k]=o}
 body=((page.links||[]).find(l=>l.rel==='next')||{}).body}
