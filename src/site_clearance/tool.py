@@ -84,7 +84,10 @@ def _tile(found, shape_ll):
 
 
 def _clearest(groups, bounds, inside, pool, source, look):
-    """For each group of images the clearest over the site: the first with a full view, or the best of the ``look`` least cloudy."""
+    """For each group of images the clearest over the site: the first with a full view, or the best of the ``look`` least cloudy.
+
+    Returns (image, greenness, share of the site in view) for each group that has one, in order of date.
+    """
 
     def one(group):
         best = None
@@ -92,17 +95,28 @@ def _clearest(groups, bounds, inside, pool, source, look):
             c = source.clear_view(v, bounds)
             share = float(c[inside].mean())
             if share >= 0.8 and (best is None or round(share, 1) > round(best[2], 1)):
-                best = (v, c, share)
+                g = source.greenness(v, bounds, c)
+                if g is not None:
+                    best = (v, g, share)
             if best and round(best[2], 1) >= 1:
                 break
         return best
 
-    return [b for b in pool.map(one, groups) if b]
+    return sorted((b for b in pool.map(one, groups) if b), key=lambda b: b[0]["date"])
 
 
-def _stack(got, bounds, pool, source):
-    got = sorted(got, key=lambda g: g[0]["date"])
-    return np.stack(list(pool.map(lambda g: source.greenness(g[0], bounds, g[1]), got))), [g[0]["date"] for g in got]
+def _stack(got):
+    return np.stack([g[1] for g in got]), [g[0]["date"] for g in got]
+
+
+def _parts(found):
+    """The images in groups: one for each part of each growing season."""
+    parts = defaultdict(list)
+    for i in found:
+        for a, b in model.PARTS:
+            if a <= i["date"][5:] <= b:
+                parts[(i["date"][:4], a)].append(i)
+    return [parts[k] for k in sorted(parts)]
 
 
 def check(site: str, hectares: float | None = None, applied: str | None = None, *, today: str | None = None, pictures: bool = False, source=images, say=None) -> dict:
@@ -136,18 +150,13 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
     pixels = int(inside.sum())
     if pixels < s["least_pixels"]:
         return {**base, "answer": "cannot tell", "says": f"Cannot tell. Only {pixels} squares of 10 metres have their middle inside the site, and at least {s['least_pixels']} are needed. It is too small or too narrow.", "warnings": warnings}
-    parts = defaultdict(list)
-    for i in found:
-        for a, b in model.PARTS:
-            if a <= i["date"][5:] <= b:
-                parts[(i["date"][:4], a)].append(i)
+    parts = _parts(found)
     with ThreadPoolExecutor(8) as pool:
-        tell(f"Looking for cloud-free views in {len(parts)} parts of seasons")
-        got = _clearest([parts[k] for k in sorted(parts)], bounds, inside, pool, source, 6)
+        tell(f"Reading a clear image for each of {len(parts)} parts of seasons")
+        got = _clearest(parts, bounds, inside, pool, source, 6)
         if not got:
             return {**base, "answer": "cannot tell", "says": "Cannot tell. There was no clear view of the site.", "warnings": warnings}
-        tell(f"Reading {len(got)} images")
-        green, dates = _stack(got, bounds, pool, source)
+        green, dates = _stack(got)
         out = _judge(green, dates, inside, around, now, s)
         out["site"] = {**base["site"], "pixels": pixels}
         if size < s["small_hectares"]:
@@ -160,9 +169,8 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
                     months[i["date"][:7]].append(i)
             tell("Looking for the dates of the change")
             more = _clearest([months[m] for m in sorted(months)], bounds, inside, pool, source, 4)
-            g2, d2 = _stack(more, bounds, pool, source)
             out["loss"]["between"] = None
-            step = model.when(g2, d2, gone, around, y)
+            step = model.when(*_stack(more), gone, around, y) if more else None
             if step:
                 out["loss"]["between"], out["loss"]["images_used"] = list(step[:2]), step[2]
         out.pop("gone", None)
@@ -185,7 +193,7 @@ def _judge(green, dates, inside, around, now, s) -> dict:
     years = list(range(FIRST, last + 1))
     peak = model.seasons(green, dates, years)
     before, fall, still = model.falls(peak, around, s["green_from"])
-    n, rows, best = int(inside.sum()), [], None
+    n, rows, best, together = int(inside.sum()), [], None, np.zeros_like(inside)
     for i, y in enumerate(years):
         known = np.isfinite(peak[i]) & inside
         once, lasting = model.lost(before[i], fall[i], still[i], s["drop"], green_from=s["green_from"])
@@ -194,6 +202,8 @@ def _judge(green, dates, inside, around, now, s) -> dict:
                "green_share": round(float((peak[i][known] >= s["green_from"]).mean()), 3) if known.any() else None,
                "fell_share": round(float((once & inside).sum() / n), 3) if i >= 2 else None, "lost_share": round(float((lasting & inside).sum() / n), 3) if i >= 2 and checked else None}
         rows.append(row)
+        if row["lost_share"] is not None and row["lost_share"] >= s["share"]:
+            together |= lasting & inside
         if row["lost_share"] is not None and row["lost_share"] >= s["share"] and (lasting & inside).sum() >= s["least_lost"]:
             if best is None or row["lost_share"] > best[1]["lost_share"]:
                 best = (i, row, lasting & inside)
@@ -203,7 +213,7 @@ def _judge(green, dates, inside, around, now, s) -> dict:
     if best:
         i, row, gone = best
         out.update(answer="lasting loss", gone=gone, loss={"season": row["season"], "share_of_site": row["lost_share"], "hectares": round(float(gone.sum()) / 100, 2),
-                                                             "greenness_before": round(float(np.median(before[i][gone]))), "greenness_after": round(float(np.median(peak[i][gone]))), "other_seasons": [r["season"] for r in rows if r is not row and (r["lost_share"] or 0) >= s["share"]]})
+                                                             "greenness_before": round(float(np.median(before[i][gone]))), "greenness_after": round(float(np.median(peak[i][gone]))), "other_seasons": [r["season"] for r in rows if r is not row and (r["lost_share"] or 0) >= s["share"]], "share_with_other_seasons": round(float(together.sum()) / n, 3)})
     elif rows[-1]["fell_share"] is not None and rows[-1]["fell_share"] >= s["share"]:
         out["answer"] = "fall in the latest season only"
     elif len(unseen) > 1:
@@ -220,6 +230,9 @@ def _judge(green, dates, inside, around, now, s) -> dict:
         out["warnings"].append(f"Only {max(started):.0%} of the site was green in 2018 or 2019. The answer is about that part.")
     if best and out["loss"]["greenness_after"] >= s["green_from"]:
         out["warnings"].append(f"The ground that changed was still fairly green afterwards ({out['loss']['greenness_after']} on a scale from 0 to 100, against {out['loss']['greenness_before']} before). Grass where trees stood looks like this, and so does a poorer crop.")
+    ends = [r["green_share"] for r in rows[-2:] if r["green_share"] is not None]
+    if out["answer"] == "no lasting loss seen" and len(started) == 2 and len(ends) == 2 and min(started) - max(ends) >= s["share"]:
+        out["warnings"].append(f"The green share of the site went down in smaller steps, from {min(started):.0%} in 2018 and 2019 to {max(ends):.0%} or less in the last two seasons. Look at the seasons one by one, and check a smaller outline around the part that changed.")
     back = [r["season"] for r in rows if r["lost_share"] is not None and r["lost_share"] < s["share"] <= r["fell_share"]]
     if back:
         out["warnings"].append(f"In {' and '.join(map(str, back))} much of the site was less green, and it had come back a season later. This is common on farmland. It can also be ground that was cleared and then grew weeds, so look at a picture of that season.")
@@ -246,7 +259,7 @@ def _words(out: dict, applied, now):
         else:
             text += " There were too few clear images to narrow the dates down."
         if q["other_seasons"]:
-            text += f" Another part was lost in {' and '.join(map(str, q['other_seasons']))}."
+            text += f" More went in {' and '.join(map(str, q['other_seasons']))}. Together that is {q['share_with_other_seasons']:.0%} of the site."
     elif a == "fall in the latest season only":
         r = out["seasons"][-1]
         text = f"{r['fell_share']:.0%} of the site was much less green in {r['season']} than in the seasons before. It takes another season to know whether that lasts."

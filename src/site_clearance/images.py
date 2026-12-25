@@ -89,8 +89,32 @@ def index(a: np.ndarray, b: np.ndarray, shift: int) -> np.ndarray:
     return (a - b) / (a + b)
 
 
-def greenness(image: dict, bounds, clear: np.ndarray) -> np.ndarray:
-    """Greenness (NDVI) from 0 to 100 as whole numbers, 255 where there is no clear view."""
-    red, nir = read(image, "red", bounds, 10), read(image, "nir", bounds, 10)
-    v = np.round(np.clip(index(nir, red, image["shift"]), 0, 1) * 100).astype("u1")
+HAZE = 0.09
+"""Any piece of England holds some dark ground: roads, shadow, trees. If even the darkest tenth reflects this much red light, cloud or snow lies over it."""
+
+
+def darkest(red: np.ndarray) -> float:
+    """The raw red value that a tenth of the pixels fall below."""
+    red = red[red > 0]
+    return float(np.percentile(red, 10)) if red.size else 0.0
+
+
+def true_shift(dark: float, shift: int) -> int:
+    """The brightness shift that is really in the numbers. The archive's own label is wrong for many images: it says that 1000 still has
+    to be taken off when it has been. With the shift in, no piece of ground reads under 1000."""
+    return shift if dark > 1000 else 0
+
+
+def green_of(red: np.ndarray, nir: np.ndarray, clear: np.ndarray, shift: int) -> np.ndarray:
+    v = np.round(np.clip(index(nir, red, shift), 0, 1) * 100).astype("u1")
     return np.where(clear & (red > 0) & (nir > 0), v, NO_VIEW).astype("u1")
+
+
+def greenness(image: dict, bounds, clear: np.ndarray) -> np.ndarray | None:
+    """Greenness (NDVI) from 0 to 100 as whole numbers, 255 where there is no clear view. None if the image is veiled by cloud that its own cloud map missed."""
+    red = read(image, "red", bounds, 10)
+    dark = darkest(red)
+    shift = true_shift(dark, image["shift"])
+    if dark == 0 or (dark - shift) / 1e4 > HAZE:
+        return None
+    return green_of(red, read(image, "nir", bounds, 10), clear, shift)

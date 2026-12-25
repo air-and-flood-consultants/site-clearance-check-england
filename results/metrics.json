@@ -567,6 +567,45 @@
    "one_earlier": 1,
    "further": 0
   },
+  "bare_after": {
+   "quiet": {
+    "flagged": 19,
+    "bare_after": 15,
+    "still_green": 4
+   },
+   "trees": {
+    "flagged": 19,
+    "bare_after": 18,
+    "still_green": 1
+   },
+   "construction": {
+    "flagged": 52,
+    "bare_after": 51,
+    "still_green": 1
+   },
+   "no_change": {
+    "flagged": 8,
+    "bare_after": 6,
+    "still_green": 2
+   }
+  },
+  "in_steps": {
+   "quiet": {
+    "sites": 764,
+    "flagged": 1,
+    "share": 0.0013
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 1,
+    "share": 0.0159
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 2,
+    "share": 0.0323
+   }
+  },
   "share_error": {
    "median_size": 0.119,
    "median": -0.096,
@@ -661,11 +700,64 @@
    "38-08",
    "38-09"
   ],
+  "no_change_by_land": {
+   "farmland": {
+    "sites": 177,
+    "no_change": 7,
+    "unclear": 1,
+    "real_change": 0
+   },
+   "meadow": {
+    "sites": 139,
+    "no_change": 1,
+    "unclear": 0,
+    "real_change": 2
+   },
+   "mown": {
+    "sites": 186,
+    "no_change": 0,
+    "unclear": 0,
+    "real_change": 4
+   },
+   "scrub": {
+    "sites": 119,
+    "no_change": 0,
+    "unclear": 1,
+    "real_change": 1
+   },
+   "wood": {
+    "sites": 143,
+    "no_change": 0,
+    "unclear": 0,
+    "real_change": 2
+   }
+  },
+  "looked_at": {
+   "sites": 19,
+   "real_change": 9,
+   "no_change": 8,
+   "unclear": 2,
+   "share_left": 0.0131
+  },
   "worth": {
    "2": 0.407,
    "5": 0.639,
    "10": 0.789,
    "20": 0.894
   }
+ },
+ "live": {
+  "sites": 42,
+  "errors": 1,
+  "loss_sites": 17,
+  "loss_said": 15,
+  "same_season_as_test": 14,
+  "quiet_sites": 24,
+  "quiet_same_as_test": 23,
+  "dated": 15,
+  "dates_fit_pictures": 13,
+  "days_between_median": 43,
+  "days_between_longest": 110,
+  "seconds_median": 86
  }
 }

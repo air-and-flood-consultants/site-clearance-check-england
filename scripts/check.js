@@ -34,8 +34,11 @@ let bytes=0;
 async function read(im,name,b,m){for(let t=0;;t++){try{const f=await GeoTIFF.fromUrl(im.files[name],{cacheSize:4}),g=await f.getImage(0),[x,y]=im.corner;
 return await g.readRasters({window:[Math.round((b[0]-x)/m),Math.round((y-b[3])/m),Math.round((b[2]-x)/m),Math.round((y-b[1])/m)]})}catch(e){if(t>2)throw new CannotAnswer(`The satellite image of ${im.date} could not be read. Check the internet connection, or try again later.`);await new Promise(r=>setTimeout(r,1500*(t+1)))}}}
 async function clearView(im,b,w,h){const s=(await read(im,'scl',b,20))[0],o=new Uint8Array(w*h);for(let i=0;i<h;i++)for(let j=0;j<w;j++)o[i*w+j]=CLEAR.has(s[(i>>1)*(w>>1)+(j>>1)])?1:0;return o}
-async function greenness(im,b,clear){const[r,n]=await Promise.all([read(im,'red',b,10),read(im,'nir',b,10)]),R=r[0],N=n[0],o=new Uint8Array(R.length);
-for(let i=0;i<R.length;i++){if(!clear[i]||!R[i]||!N[i]){o[i]=NO;continue}const a=Math.max(N[i]-im.shift,1),c=Math.max(R[i]-im.shift,1);o[i]=Math.round(Math.max(0,(a-c)/(a+c))*100)}return o}
+const HAZE=.09;
+function darkest(R){const s=Float64Array.from(R.filter(v=>v>0)).sort();if(!s.length)return 0;const k=(s.length-1)*.1,i=Math.floor(k);return s[i]+(k-i)*((s[i+1]??s[i])-s[i])}
+function greenOf(R,N,clear,shift){const o=new Uint8Array(R.length);for(let i=0;i<R.length;i++){if(!clear[i]||!R[i]||!N[i]){o[i]=NO;continue}const a=Math.max(N[i]-shift,1),c=Math.max(R[i]-shift,1);o[i]=Math.round(Math.max(0,(a-c)/(a+c))*100)}return o}
+// null where a veil of cloud lies over the ground. The archive's label for the brightness shift is wrong for many images, so the numbers decide
+async function greenness(im,b,clear){const R=(await read(im,'red',b,10))[0],dark=darkest(R),shift=dark>1000?im.shift:0;if(!dark||(dark-shift)/1e4>HAZE)return null;return greenOf(R,(await read(im,'nir',b,10))[0],clear,shift)}
 
 // the greenest value of each growing season
 function seasons(stack,dates,years,least=2){return years.map(y=>{const k=dates.map((d,i)=>i).filter(i=>+dates[i].slice(0,4)===y&&+dates[i].slice(5,7)>=4&&+dates[i].slice(5,7)<=9),n=stack.length?stack[0].length:0,o=new Float32Array(n).fill(NaN);
