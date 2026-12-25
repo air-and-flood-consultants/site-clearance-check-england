@@ -1481,28 +1481,28 @@
     "60-20"
    ],
    "looked_at": {
-    "sites": 0,
-    "no_change": 0,
+    "sites": 8,
+    "no_change": 3,
     "unclear": 0,
-    "real_change": 0,
+    "real_change": 5,
     "by_land": {
      "farmland": {
       "sites": 4,
-      "no_change": 0,
+      "no_change": 3,
       "unclear": 0,
-      "real_change": 0
+      "real_change": 1
      },
      "meadow": {
       "sites": 3,
       "no_change": 0,
       "unclear": 0,
-      "real_change": 0
+      "real_change": 3
      },
      "mown": {
       "sites": 1,
       "no_change": 0,
       "unclear": 0,
-      "real_change": 0
+      "real_change": 1
      },
      "scrub": {
       "sites": 0,
@@ -1517,7 +1517,7 @@
       "real_change": 0
      }
     },
-    "share_left": 0.0104
+    "share_left": 0.0039
    },
    "worth": {
     "2": 0.615,

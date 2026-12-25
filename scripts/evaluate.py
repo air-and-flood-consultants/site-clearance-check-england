@@ -198,7 +198,9 @@ def main():
     (ROOT / "data/settings.json").write_text(json.dumps({"drop": drop, "share": share, "green_from": 50, "least_hectares": 0.1, "least_pixels": 10, "least_lost": 5, "least_green": 0.2, "small_hectares": 0.5}, indent=1) + "\n")
     if whole is not None:
         p, land = out["fresh"]["methods"]["tool"], out["fresh"]["tool"]["false_by_land"]["farmland"]
-        words = (f"Tested on {out['squares']['fresh']} areas of England that played no part in making it. It wrongly called a loss at {p['false']['flagged']} of {p['false']['sites']} sites with no known loss ({p['false']['share']:.1%}); on farmland at {land['flagged']} of {land['sites']} ({land['share']:.1%}). "
+        looked = out["fresh"]["tool"]["looked_at"]
+        words = (f"Tested on {out['squares']['fresh']} areas of England that played no part in making it. It called a loss at {p['false']['flagged']} of {p['false']['sites']} sites with no known loss ({p['false']['share']:.1%}); on farmland at {land['flagged']} of {land['sites']} ({land['share']:.1%}). "
+                 f"In the pictures of those {looked['sites']}, {looked['real_change']} had really changed and {looked['sites'] - looked['real_change']} had not. "
                  f"It found {p['construction']['flagged']} of {p['construction']['sites']} sites cleared for building ({p['construction']['share']:.0%}) and {p['trees']['flagged']} of {p['trees']['sites']} patches of felled trees ({p['trees']['share']:.0%}). "
                  "So a loss it reports is worth following up, and a loss it does not report may still have happened.")
         (ROOT / "data/how_good.json").write_text(json.dumps({"words": words}, indent=1) + "\n")

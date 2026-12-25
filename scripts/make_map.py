@@ -57,13 +57,16 @@ def main():
     data = {"settings": tool.settings(), "how_good": tool.how_good()["words"], "note": tool.NOTE, "law": tool.LAW, "edge": outline.EDGE, "part": outline.PART, "examples": json.loads((ROOT / "data/examples.json").read_text()), "england": polys}
     f, r, looked = me["false"], me["range"], t["looked_at"]
     body = f"""<h2>How often is it wrong?</h2><p class="lede">We ran it on {f['sites']} sites with no known loss, in {m['squares']['fresh']} areas of England that played no part in making it. It called a loss at {f['flagged']} of them
-({pc(f['share'], 1)}, and between {pc(r['quiet'][0], 1)} and {pc(r['quiet'][1], 1)} if other areas had been drawn). We then looked at the pictures of all {looked['sites']}: {looked['no_change']} had not changed, {looked['real_change']} really had, and {looked['unclear']} we could not settle.
-The bars count every one of them against the tool.</p>"""
-    body += bars([(LAND[k], v["share"], False) for k, v in t["false_by_land"].items()], top=0.1, fmt="{:.1%}")
+({pc(f['share'], 1)}, and between {pc(r['quiet'][0], 1)} and {pc(r['quiet'][1], 1)} if other areas had been drawn). We then looked at the pictures of all {looked['sites']}: {looked['real_change']} really had changed and {looked['no_change']} had not.
+The bars count every one of them against the tool. A full bar would be 5%.</p>"""
+    body += bars([(f"{LAND[k]} ({v['sites']} sites)", v["share"], False) for k, v in t["false_by_land"].items()], top=0.05, fmt="{:.1%}")
     body += f"""<p class="lede" style="margin-top:12px">On farmland, look at the pictures before anything else. In the dry summer of 2022 it called a loss at {t['dry_2022']['tool']['flagged']} of the {f['sites']} sites. Two midsummer pictures, compared the plain way, did so at {t['dry_2022']['simple']['flagged']}.</p>
 <h2>Is it better than comparing two pictures?</h2><p class="lede">All methods on the same test sites. The first column matters most: a wrong answer can point at an owner. The settings of each were chosen on other areas.</p>"""
     body += table(["Method", "No known loss, but flagged", "Cleared for building, found", "Felled trees, found"], [[v["words"][0].upper() + v["words"][1:], of(v["false"], 1), of(v["construction"]), of(v["trees"])] for v in ways.values()])
-    body += f"""<p class="lede" style="margin-top:12px">This is the second test. In the first, on {m['squares']['test']} other areas, the tool looked at three images a year only and flagged {of(first['peak3']['false'], 1)} sites with no known loss. That was too many, so we added the second look, month by month, and tested again on new areas.</p>
+    steps = t["in_steps"]
+    body += f"""<p class="lede" style="margin-top:12px">Of the {me['construction']['sites'] - me['construction']['flagged']} building sites it did not call a loss, {steps['construction']['flagged']} were cleared a part at a time. There it says that the green cover "went down in smaller steps". It said so at {steps['quiet']['flagged']} of the {f['sites']} sites with no known loss.</p>
+<p class="lede">Adding a moisture band found more felled trees ({ways['either3']['trees']['flagged']} against {me['trees']['flagged']}) at about the same rate of false alarms. We had settled the method before this test, so we did not switch. Without the second look, at the stricter setting that needs, the tool did almost as well on building sites and found fewer felled trees.</p>
+<p class="lede">This is the second test. In the first, on {m['squares']['test']} other areas, the tool looked at three images a year only and flagged {of(first['peak3']['false'], 1)} sites with no known loss. That was too many, so we added the second look, month by month, chose its setting on all the areas used so far, and tested again on new ones.</p>
 <h2>What it cannot tell you</h2><ul class="plain">
 <li><b>Who, why, or whether it was allowed.</b> Trees may be lost to disease or storms. Planned works look the same from above.</li>
 <li><b>Felled trees where grass or scrub stays green.</b> It missed {me['trees']['sites'] - me['trees']['flagged']} of {me['trees']['sites']} patches. A single tree or a hedge is too small to see.</li>
