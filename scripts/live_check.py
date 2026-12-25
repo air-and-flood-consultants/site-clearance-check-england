@@ -1,10 +1,10 @@
-"""Run the finished tool itself, over the internet, on test sites, and compare it with the test.
+"""Run the finished tool over the internet, as a user would, on sites of the fresh test, and compare with the stored run.
 
-    python scripts/live_check.py --raw <folder> [--each 1] [--threads 3]
+    python scripts/live_check.py --raw <folder> [--threads 3]
 
-From every test square: the first area with a loss by eye that the test found, and the first site with no known loss. Asks three things. Does the tool say the
-same as the test? Do its two dates fit the yearly pictures the losses were read from? And, on a sheet of pictures of those two days, is the ground
-green on the first and bare on the second? Adds "live" to ``results/metrics.json``.
+From every fresh square: the first area cleared for building that the test found, and the first site with no known loss. Does the tool say
+the same as in the test (``run_tool.py`` read the same images from stored copies)? And, on a sheet of pictures of its two dates, is the ground green on
+the first and bare on the second? Adds "live" to ``results/metrics.json``.
 """
 
 from __future__ import annotations
@@ -18,16 +18,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from choose import DROPS, load
-from evaluate import CHOSEN, can_judge, groups, says
+from choose import ROOT, can_judge, groups, load
 from PIL import Image, ImageDraw
 from shapely.geometry import shape
 
-ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from site_clearance import images, outline, tool  # noqa: E402
 
-TODAY = "2026-12-25"
+TODAY, LOSS = "2026-12-25", "lasting loss"
 
 
 def pictures(shp, days):
@@ -55,48 +53,36 @@ def main():
     ap.add_argument("--raw", type=Path, required=True)
     ap.add_argument("--threads", type=int, default=3)
     a = ap.parse_args()
-    b = load(a.raw, "test")
+    b = load(a.raw, "fresh")
     b = b[can_judge(b)]
-    g, said = groups(b), says(b, *CHOSEN)
+    g, said = groups(b), b.said.eq(LOSS)
     shapes = {f["properties"]["site"]: f["geometry"] for f in json.loads((ROOT / "data/test_sites.geojson").read_text())["features"]}
-    want = pd.concat([b[g["construction"] & said.map(bool)].groupby("square").head(1), b[g["quiet"]].groupby("square").head(1)])
-    i = DROPS.index(CHOSEN[1])
+    want = pd.concat([b[g["construction"] & said].groupby("square").head(1), b[g["quiet"]].groupby("square").head(1)])
 
     def one(site):
-        t = time.time()
+        t, stored = time.time(), b.tool[site]
         try:
             r = tool.check(json.dumps(shapes[site]), today=TODAY)
         except (tool.NoAnswer, tool.CannotAnswer) as e:
-            return {"site": site, "answer": f"error: {e}"}
-        q, x = r.get("loss") or {}, b.got[site]["peak3"]
+            return {"site": site, "kind": b.kind[site], "answer": f"error: {e}"}
+        q = r.get("loss") or {}
         out = {"site": site, "kind": b.kind[site], "seconds": round(time.time() - t), "answer": r["answer"], "season": q.get("season"), "between": q.get("between"), "share": q.get("share_of_site"),
-               "test_season": int(max(x, key=lambda y: (x[y][i], -int(y)))) if said[site] else None}
+               "same_answer": r["answer"] == stored["answer"], "same_season": q.get("season") == stored["season"], "same_dates": q.get("between") == stored["between"]}
         print(out, flush=True)
         return out
 
     with ThreadPoolExecutor(a.threads) as pool:
         rows = list(pool.map(one, want.index))
     (a.raw / "live.json").write_text(json.dumps(rows, indent=1))
-    errors = [r for r in rows if r["answer"].startswith("error")]
-    built = [r for r in rows if r.get("kind") == "construction"]
-    quiet = [r for r in rows if r not in built and r not in errors]
-    found = [r for r in built if r["answer"] == "lasting loss"]
-    dated, fits = [r for r in found if r["between"]], 0
-    for r in dated:
-        days = sorted(p.stem[3:] for p in (a.raw / "pictures").glob(f"{r['site'][:2]}_*.jpg"))
-        y = int(b.season[r["site"]])
-        low, high = next(d for d in days if d[:4] == str(y - 1)), next(d for d in days if d[:4] == str(y))
-        r["pictures_say"] = [low, high]
-        fits += r["between"][0] < high and r["between"][1] > low
-    wide = sorted((np.datetime64(r["between"][1]) - np.datetime64(r["between"][0])).astype(int) for r in dated)
-    live = {"sites": len(rows), "errors": len(errors), "loss_sites": len(built), "loss_said": len(found), "same_season_as_test": sum(r["season"] == r["test_season"] for r in found), "quiet_sites": len(quiet),
-            "quiet_same_as_test": sum((r["answer"] == "lasting loss") == bool(said[r["site"]]) for r in quiet), "dated": len(dated), "dates_fit_pictures": int(fits), "days_between_median": int(np.median(wide)), "days_between_longest": int(max(wide)),
-            "seconds_median": int(np.median([r["seconds"] for r in rows if "seconds" in r]))}
+    done = [r for r in rows if not r["answer"].startswith("error")]
+    built, quiet = [r for r in done if r["kind"] == "construction"], [r for r in done if r["kind"] != "construction"]
+    live = {"sites": len(rows), "errors": len(rows) - len(done), "loss_sites": len(built), "loss_same_answer": sum(r["same_answer"] for r in built), "loss_same_season": sum(r["same_season"] for r in built),
+            "loss_same_dates": sum(r["same_dates"] for r in built), "quiet_sites": len(quiet), "quiet_same_answer": sum(r["same_answer"] for r in quiet), "seconds_median": int(np.median([r["seconds"] for r in done]))}
     print(json.dumps(live, indent=1))
     path = ROOT / "results/metrics.json"
     m = json.loads(path.read_text())
-    m["live"] = {**live, **{k: v for k, v in m.get("live", {}).items() if k.startswith("eye_")}}
-    path.write_text(json.dumps(m, indent=1) + "\n")
+    path.write_text(json.dumps({**m, "live": live}, indent=1) + "\n")
+    dated = [r for r in built if r["between"]]
     with ThreadPoolExecutor(a.threads) as pool:
         pics = list(pool.map(lambda r: pictures(shape(shapes[r["site"]]), r["between"]), dated))
     for k in range(0, len(dated), 12):

@@ -42,12 +42,13 @@ def main():
     ap.add_argument("--raw", type=Path, required=True)
     ap.add_argument("--kind", default="construction")
     ap.add_argument("--sites")
+    ap.add_argument("--squares", help="only these squares, such as 40,41")
     ap.add_argument("--rows", type=int, default=7)
     ap.add_argument("--name", default="sheet")
     a = ap.parse_args()
     squares = {s["id"]: s for s in json.loads((a.raw / "squares.json").read_text())}
     d = gpd.read_file(ROOT / "data/test_sites.geojson")
-    d = d[d.site.isin(a.sites.split(","))] if a.sites else d[d.kind == a.kind]
+    d = d[d.site.isin(a.sites.split(","))] if a.sites else d[(d.kind == a.kind) & d.square.isin(map(int, a.squares.split(",")) if a.squares else squares)]
     out = a.raw / "sheets"
     out.mkdir(exist_ok=True)
     rows = []

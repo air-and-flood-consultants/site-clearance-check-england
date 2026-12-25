@@ -36,52 +36,53 @@ CONTROLS = """</p><div class="bar1">
 <button id="draw">Draw a site</button>
 <label>Or open its outline<input id="file" type="file" accept=".geojson,.json,.kml"></label>
 <label>Date of the application, if any<input id="applied" type="date" min="2019-01-01"></label>
-<button id="go" class="main">Check this site</button></div><p class="lede" style="margin:0 0 8px">A new check reads about 60 pieces of satellite image, 50 megabytes or more, and takes a minute or two."""
+<button id="go" class="main">Check this site</button></div><p class="lede" style="margin:0 0 8px">A new check reads 50 megabytes or more of satellite images. It takes a minute or two, and longer where a loss is suspected and has to be looked at twice."""
+LAND = {"farmland": "Farmland", "meadow": "Meadow and grass", "mown": "Mown grass: pitches, golf, parks", "scrub": "Scrub and heath", "wood": "Woodland"}
 
 
 def pc(v, d=0):
     return f"{100 * v:.{d}f}%"
 
 
+def of(v, d=0):
+    return f"{v['flagged']} of {v['sites']} ({pc(v['share'], d)})"
+
+
 def main():
     m = json.loads((ROOT / "results/metrics.json").read_text())
-    t, me = m["tool"], m["methods"]["peak3"]
+    ways, t = m["fresh"]["methods"], m["fresh"]["tool"]
+    me, first = ways["tool"], m["first_test"]["methods"]
     land = json.loads((ROOT / "data/england.geojson").read_text())["features"][0]["geometry"]
     polys = land["coordinates"] if land["type"] == "MultiPolygon" else [land["coordinates"]]
     data = {"settings": tool.settings(), "how_good": tool.how_good()["words"], "note": tool.NOTE, "law": tool.LAW, "edge": outline.EDGE, "part": outline.PART, "examples": json.loads((ROOT / "data/examples.json").read_text()), "england": polys}
-    names = {"farmland": "Farmland", "meadow": "Meadow and grass", "mown": "Mown grass: pitches, golf, parks", "scrub": "Scrub and heath", "wood": "Woodland"}
-    looked, kinds = t["looked_at"], t["no_change_by_land"]
-    f = me["false"]
-    body = f"""<h2>How often is it wrong?</h2><p class="lede">We ran it on {f['sites']} sites with no known loss, in {m['squares']['test']} areas of England that played no part in choosing the settings. It called a loss at {f['flagged']} of them
-({pc(f['share'], 1)}, and between {pc(me['range']['quiet'][0], 1)} and {pc(me['range']['quiet'][1], 1)} if other areas had been drawn). We then looked at the pictures of all {looked['sites']}. {looked['real_change']} had really changed, such as a new road or a lake.
-{looked['no_change']} had not, and those were all fields under crops or grass. {looked['unclear']} we could not settle. The bars count every one of them against the tool.</p>"""
-    body += bars([(names[k], v["share"], False) for k, v in t["false_by_land"].items()], top=0.1, fmt="{:.1%}")
-    body += f"""<p class="lede" style="margin-top:12px">So on farmland, look at the pictures before anything else. In the dry summer of 2022 it called a loss at {t['dry_2022']['peak3']['flagged']} of the {f['sites']} sites.</p>
-<h2>Is it better than comparing two pictures?</h2><p class="lede">All methods on the same test sites. The left column matters most: a wrong answer can point at an owner. The settings of each were chosen on other areas.</p>"""
-    body += table(["Method", "Quiet sites wrongly flagged", "Cleared for building, found", "Felled trees, found"],
-                  [[v["words"][0].upper() + v["words"][1:], f"{v['false']['flagged']} of {v['false']['sites']} ({pc(v['false']['share'], 1)})", f"{v['construction']['flagged']} of {v['construction']['sites']} ({pc(v['construction']['share'])})",
-                    f"{v['trees']['flagged']} of {v['trees']['sites']} ({pc(v['trees']['share'])})"] for v in m["methods"].values()])
-    s = m["methods"]["series"]
-    body += f"""<p class="lede" style="margin-top:12px">The month by month method flags fewer quiet sites ({s['false']['flagged']} against {f['flagged']}) and finds about as many cleared ones. It needs every image of nine years, too many to read in a browser, so it is not the one used here.</p>
+    f, r, looked = me["false"], me["range"], t["looked_at"]
+    body = f"""<h2>How often is it wrong?</h2><p class="lede">We ran it on {f['sites']} sites with no known loss, in {m['squares']['fresh']} areas of England that played no part in making it. It called a loss at {f['flagged']} of them
+({pc(f['share'], 1)}, and between {pc(r['quiet'][0], 1)} and {pc(r['quiet'][1], 1)} if other areas had been drawn). We then looked at the pictures of all {looked['sites']}: {looked['no_change']} had not changed, {looked['real_change']} really had, and {looked['unclear']} we could not settle.
+The bars count every one of them against the tool.</p>"""
+    body += bars([(LAND[k], v["share"], False) for k, v in t["false_by_land"].items()], top=0.1, fmt="{:.1%}")
+    body += f"""<p class="lede" style="margin-top:12px">On farmland, look at the pictures before anything else. In the dry summer of 2022 it called a loss at {t['dry_2022']['tool']['flagged']} of the {f['sites']} sites. Two midsummer pictures, compared the plain way, did so at {t['dry_2022']['simple']['flagged']}.</p>
+<h2>Is it better than comparing two pictures?</h2><p class="lede">All methods on the same test sites. The first column matters most: a wrong answer can point at an owner. The settings of each were chosen on other areas.</p>"""
+    body += table(["Method", "No known loss, but flagged", "Cleared for building, found", "Felled trees, found"], [[v["words"][0].upper() + v["words"][1:], of(v["false"], 1), of(v["construction"]), of(v["trees"])] for v in ways.values()])
+    body += f"""<p class="lede" style="margin-top:12px">This is the second test. In the first, on {m['squares']['test']} other areas, the tool looked at three images a year only and flagged {of(first['peak3']['false'], 1)} sites with no known loss. That was too many, so we added the second look, month by month, and tested again on new areas.</p>
 <h2>What it cannot tell you</h2><ul class="plain">
 <li><b>Who, why, or whether it was allowed.</b> Trees may be lost to disease or storms. Planned works look the same from above.</li>
 <li><b>Felled trees where grass or scrub stays green.</b> It missed {me['trees']['sites'] - me['trees']['flagged']} of {me['trees']['sites']} patches. A single tree or a hedge is too small to see.</li>
-<li><b>A site under 0.1 hectares</b>, or one that was bare or built on in 2018 and 2019.</li>
+<li><b>A site under 0.1 hectares</b>, one about 10 metres wide or less, or one that was bare or built on in 2018 and 2019.</li>
 <li><b>The type or condition of the habitat.</b> An ecologist has to judge that, with aerial photographs and records.</li>
 <li><b>Anything outside England.</b> It was only tested in England, and the rule is English law.</li></ul>
 <h2>Which dates matter?</h2><p class="lede">{tool.LAW} In both cases the value counted is the one just before the activities. Read
 <a href="https://www.legislation.gov.uk/ukpga/1990/8/schedule/7A">Schedule 7A</a> and the <a href="https://www.gov.uk/guidance/biodiversity-net-gain">government's guidance</a>.</p>
 <h2>How it works</h2><p class="lede">A field, a lawn or a dry summer is green at some time between April and September. A cleared site is not. So the tool takes three clear images from each growing season and keeps the greenest value of every square of 10 metres.
-It calls a loss where at least a fifth of the site fell well below its last two seasons, more than the land within 300 metres did, and was still down a season later. Then it reads one image a month to narrow the dates down.
+It suspects a loss where at least {pc(tool.settings()['share'])} of the site fell well below its last two seasons, more than the land within 300 metres did, and was still down a season later. Then it takes a second look at those seasons, with one image for every month. Only a loss that is still there is called one. The same images narrow the dates down.
 <a href="https://github.com/air-and-flood-consultants/site-clearance-check-england">Code, method and test</a>.</p>
 <script src="{GEOTIFF}" integrity="{GEOTIFF_SUM}" crossorigin=""></script>"""
     page = render(
         title="Was this site cleared before the planning application went in?",
         lede="Draw a site in England. See whether it lost its green cover since 2018, in which season, between which dates, and how much of it. Made for planning officers, ecologists and developers. "
         "It shows what changed, never who or why." + CONTROLS,
-        tiles=[(f"{f['flagged']} of {f['sites']}", f"sites with no known loss were wrongly flagged in our test ({pc(f['share'], 1)}). On farmland it was {pc(t['false_by_land']['farmland']['share'], 1)}"),
+        tiles=[(f"{f['flagged']} of {f['sites']}", f"sites with no known loss were flagged all the same in our test ({pc(f['share'], 1)}). On farmland it was {of(t['false_by_land']['farmland'], 1)}"),
                (f"{me['construction']['flagged']} of {me['construction']['sites']}", "sites cleared for building were found"),
-               (f"{me['trees']['flagged']} of {me['trees']['sites']}", "patches of felled trees were found. Most were missed, so \"no loss seen\" is not proof")],
+               (f"{me['trees']['flagged']} of {me['trees']['sites']}", "patches of felled trees were found. So \"no loss seen\" is not proof that nothing went")],
         data=data,
         map_js=(ROOT / "scripts/check.js").read_text() + (ROOT / "scripts/page.js").read_text(),
         legend_html=STYLE + '<p id="status" role="status"></p><div id="answer"></div>',

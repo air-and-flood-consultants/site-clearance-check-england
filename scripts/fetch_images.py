@@ -1,6 +1,7 @@
-"""Download greenness and moisture of the 40 test squares, 2018 to 2026.
+"""Download greenness and moisture of the 64 test squares, 2018 to 2026.
 
-    python scripts/fetch_images.py --raw <folder> [--part choose|test] [--only 3]
+    python scripts/fetch_images.py --raw <folder> [--part choose|test|fresh] [--only 3]
+    python scripts/fetch_images.py --raw <folder> --trim         afterwards: from about 100 MB a square to about 20
 
 From April to September the two clearest images of each month are kept, from October to March the clearest one.
 """
@@ -103,13 +104,13 @@ def trim(raw: Path, s: dict):
     import geopandas as gpd
 
     path, mark = raw / f"green_{s['id']:02d}.npz", raw / f"trimmed_{s['id']:02d}"
-    if mark.exists() or not (raw / f"images_{s['id']:02d}.json").exists():
+    if mark.exists() or not path.exists() or not (raw / f"images_{s['id']:02d}.json").exists():
         return
     d = gpd.read_file(Path(__file__).resolve().parents[1] / "data/test_sites.geojson")
     if not (d.square == s["id"]).any():
         return
     left, _, _, top = s["bounds"]
-    keep =np.zeros((1024, 1024), bool)
+    keep = np.zeros((1024, 1024), bool)
     for x0, y0, x1, y1 in d[d.square == s["id"]].geometry.to_crs(s["epsg"]).bounds.to_numpy():
         keep[max(int((top - y1) // 10) - 34, 0): int((top - y0) // 10) + 36, max(int((x0 - left) // 10) - 34, 0): int((x1 - left) // 10) + 36] = True
     z = dict(np.load(path))

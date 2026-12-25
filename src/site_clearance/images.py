@@ -7,6 +7,7 @@ ground asked for is downloaded.
 from __future__ import annotations
 
 import os
+import time
 
 import numpy as np
 import requests
@@ -23,7 +24,8 @@ class NoAnswer(ConnectionError):
 
 
 def _quiet_gdal():
-    for k, v in {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif", "GDAL_HTTP_MAX_RETRY": "4",
+    # nothing is kept once a file is closed, or a piece that arrived broken would be read again from memory instead of from the archive
+    for k, v in {"CPL_VSIL_CURL_NON_CACHED": "/vsicurl/https://","GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif", "GDAL_HTTP_MAX_RETRY": "4",
                  "GDAL_HTTP_RETRY_DELAY": "1", "GDAL_HTTP_TIMEOUT": "60", "VSI_CACHE": "TRUE", "GDAL_INGESTED_BYTES_AT_OPEN": "32768"}.items():
         os.environ.setdefault(k, v)
 
@@ -68,14 +70,18 @@ def window(image: dict, bounds, metres: int):
 
 
 def read(image: dict, name: str, bounds, metres: int, bands=1) -> np.ndarray:
+    """The part of one file inside ``bounds``. A read that breaks off is tried twice more before giving up."""
     _quiet_gdal()
     import rasterio
 
-    try:
-        with rasterio.open(image["files"][name]) as f:
-            return f.read(bands, window=window(image, bounds, metres))
-    except rasterio.errors.RasterioIOError as e:
-        raise NoAnswer(f"The satellite image of {image['date']} could not be read. Check the internet connection, or try again later.") from e
+    for wait in (2, 5, None):
+        try:
+            with rasterio.open(image["files"][name]) as f:
+                return f.read(bands, window=window(image, bounds, metres))
+        except rasterio.errors.RasterioIOError as e:
+            if wait is None:
+                raise NoAnswer(f"The satellite image of {image['date']} could not be read. Check the internet connection, or try again later.") from e
+            time.sleep(wait)
 
 
 def clear_view(image: dict, bounds) -> np.ndarray:
