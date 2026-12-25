@@ -22,7 +22,7 @@ Tree loss is from Hansen, M. C. and others, 2013, "High-Resolution Global Maps o
 
 ## What is sent out when you check a site
 
-- To Element 84's image search: one point inside the site, and the dates.
+- To Element 84's image search: one point at about the middle of the site, and the dates.
 - To the image store: which small pieces of which images are wanted. The outline itself is not sent.
 - To postcodes.io: the postcode, if you type one.
 - The page also loads its map library, its image library and its map tiles from public servers.

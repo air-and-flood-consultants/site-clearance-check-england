@@ -25,7 +25,7 @@ class NoAnswer(ConnectionError):
 
 def _quiet_gdal():
     # nothing is kept once a file is closed, or a piece that arrived broken would be read again from memory instead of from the archive
-    for k, v in {"CPL_VSIL_CURL_NON_CACHED": "/vsicurl/https://","GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif", "GDAL_HTTP_MAX_RETRY": "4",
+    for k, v in {"CPL_VSIL_CURL_NON_CACHED": "/vsicurl/https://", "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif", "GDAL_HTTP_MAX_RETRY": "4",
                  "GDAL_HTTP_RETRY_DELAY": "1", "GDAL_HTTP_TIMEOUT": "60", "VSI_CACHE": "TRUE", "GDAL_INGESTED_BYTES_AT_OPEN": "32768"}.items():
         os.environ.setdefault(k, v)
 

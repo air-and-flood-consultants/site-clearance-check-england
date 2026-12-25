@@ -28,7 +28,8 @@ LAW = (
 )
 NOTE = (
     "This shows a loss of green cover seen from space, in squares of 10 metres. It cannot say who did it, why, or whether it was allowed. Trees may be lost to disease or storms, and planned works, "
-    "a new crop, a solar farm or a dug pond look the same from above. It does not show the type or condition of the habitat. Look at the pictures, then at aerial photographs, before you rely on it."
+    "a new crop, a solar farm or a dug pond look the same from above. It does not show the type or condition of the habitat. "
+    "Two dates, where given, are where the greenness fell most. Work can have begun before them or gone on after. Look at the pictures, then at aerial photographs, before you rely on it."
 )
 
 
@@ -263,7 +264,7 @@ def _judge(green, dates, inside, around, now, s, first=None, only=None) -> dict:
         out["warnings"].append(f"The ground that changed was still fairly green afterwards ({out['loss']['greenness_after']} on a scale from 0 to 100, against {out['loss']['greenness_before']} before). Grass where trees stood looks like this, and so does a poorer crop.")
     ends = [r["green_share"] for r in rows[-2:] if r["green_share"] is not None]
     if out["answer"] == "no lasting loss seen" and len(started) == 2 and len(ends) == 2 and min(started) - max(ends) >= s["share"]:
-        out["warnings"].append(f"The green share of the site went down in smaller steps, from {min(started):.0%} in 2018 and 2019 to {max(ends):.0%} or less in the last two seasons. Look at the seasons one by one, and check a smaller outline around the part that changed.")
+        out["warnings"].append(f"The green share of the site went down in smaller steps, from {min(started):.0%} or more in 2018 and 2019 to {max(ends):.0%} or less in the last two seasons. Look at the seasons one by one, and check a smaller outline around the part that changed.")
     back = [r["season"] for r in rows if r["lost_share"] is not None and r["lost_share"] < s["share"] <= r["fell_share"]]
     if back:
         out["warnings"].append(f"In {' and '.join(map(str, back))} much of the site was less green, and it had come back a season later. This is common on farmland. It can also be ground that was cleared and then grew weeds, so look at a picture of that season.")

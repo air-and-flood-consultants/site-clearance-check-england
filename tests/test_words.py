@@ -116,7 +116,17 @@ def test_the_run_over_the_internet():
     words = (f"on {LIVE['sites']} sites of the fresh test: {LIVE['loss_sites']} building sites it had found and {LIVE['quiet_sites']} sites with no known loss. "
              f"It gave the same answer at {LIVE['loss_same_answer'] + LIVE['quiet_same_answer']} of them, the same season at {LIVE['loss_same_season']} of the {LIVE['loss_sites']} and the same two dates at {LIVE['loss_same_dates']}")
     assert words in FLAT_METHOD, words
-    assert LIVE["errors"] == 0
+    assert f"Half of the checks took {LIVE['seconds_median']} seconds or less" in FLAT_METHOD
+    assert LIVE["errors"] == 0 and LIVE["loss_share_compared"] == LIVE["loss_sites"] == LIVE["loss_share_same"] + 1
+    assert f"At {LIVE['loss_share_same']} of the {LIVE['loss_sites']} building sites the share was the same, and at the other it was {LIVE['loss_share_gap_most']} points off" in FLAT_METHOD
+
+
+def test_the_dates_looked_at():
+    seen = Counter(r["change"] for r in csv.DictReader((ROOT / "scripts/looked_at_dates.csv").open()))
+    assert sum(seen.values()) == LIVE["loss_sites"] and set(seen) == {"yes", "no"}
+    assert f"the two dates at {LIVE['loss_sites']} sites. At {seen['yes']} bare ground appears or grows between them, and at {seen['no']} we could not see it" in FLAT
+    assert f"For those {LIVE['loss_sites']} building sites" in FLAT_METHOD
+    assert f"At {seen['yes']} bare ground appears or grows between them. At {seen['no']} we could not see the change" in FLAT_METHOD
 
 
 def test_the_example_in_the_readme_is_the_one_on_the_page():

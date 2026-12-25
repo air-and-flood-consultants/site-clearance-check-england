@@ -52,6 +52,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", type=Path, required=True)
     ap.add_argument("--threads", type=int, default=3)
+    ap.add_argument("--kept", action="store_true", help="count again from the answers of the last run, without the internet")
     a = ap.parse_args()
     b = load(a.raw, "fresh")
     b = b[can_judge(b)]
@@ -71,17 +72,25 @@ def main():
         print(out, flush=True)
         return out
 
-    with ThreadPoolExecutor(a.threads) as pool:
-        rows = list(pool.map(one, want.index))
-    (a.raw / "live.json").write_text(json.dumps(rows, indent=1))
+    if a.kept:
+        rows = json.loads((a.raw / "live.json").read_text())
+    else:
+        with ThreadPoolExecutor(a.threads) as pool:
+            rows = list(pool.map(one, want.index))
+        (a.raw / "live.json").write_text(json.dumps(rows, indent=1))
     done = [r for r in rows if not r["answer"].startswith("error")]
     built, quiet = [r for r in done if r["kind"] == "construction"], [r for r in done if r["kind"] != "construction"]
     live = {"sites": len(rows), "errors": len(rows) - len(done), "loss_sites": len(built), "loss_same_answer": sum(r["same_answer"] for r in built), "loss_same_season": sum(r["same_season"] for r in built),
             "loss_same_dates": sum(r["same_dates"] for r in built), "quiet_sites": len(quiet), "quiet_same_answer": sum(r["same_answer"] for r in quiet), "seconds_median": int(np.median([r["seconds"] for r in done]))}
-    print(json.dumps(live, indent=1))
+    # the stored run reads one satellite tile and stops at the edge of the test square, so the share of the site can differ a little
+    gaps = [round(100 * abs(r["share"] - b.tool[r["site"]]["share"]), 1) for r in built if r["share"] is not None and b.tool[r["site"]]["share"] is not None]
+    live.update(loss_share_compared=len(gaps), loss_share_same=sum(v == 0 for v in gaps), loss_share_gap_most=max(gaps, default=None))
+    print(json.dumps(live, indent=1), gaps)
     path = ROOT / "results/metrics.json"
     m = json.loads(path.read_text())
     path.write_text(json.dumps({**m, "live": live}, indent=1) + "\n")
+    if a.kept:
+        return
     dated = [r for r in built if r["between"]]
     with ThreadPoolExecutor(a.threads) as pool:
         pics = list(pool.map(lambda r: pictures(shape(shapes[r["site"]]), r["between"]), dated))

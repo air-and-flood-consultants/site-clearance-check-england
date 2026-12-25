@@ -11,7 +11,8 @@ const x=Math.atan2(t,Math.cos(l)),y=Math.atanh(Math.sin(l)/Math.sqrt(1+t*t));let
 al.forEach((c,i)=>{const k=2*(i+1);E+=c*Math.cos(k*x)*Math.sinh(k*y);N+=c*Math.sin(k*x)*Math.cosh(k*y)});return[500000+.9996*A*E,.9996*A*N]}
 
 const median=v=>{if(!v.length)return NaN;const s=Float64Array.from(v).sort(),k=s.length>>1;return s.length%2?s[k]:(s[k-1]+s[k])/2};
-const round=(v,d)=>{const k=10**d;return Math.round(v*k)/k};
+// an exact half goes to the even number, as in Python
+const even=v=>{const f=Math.floor(v);return v-f===.5?f+f%2:Math.round(v)},round=(v,d)=>{const k=10**d;return even(v*k)/k};
 
 // polygons: [[outer ring, hole, ...], ...] with points as [x, y]
 function insideOf(polys,x,y){let any=false;for(const rings of polys){let c=false;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const[a,b]=r[i],[p,q]=r[j];if((b>y)!==(q>y)&&x<(p-a)*(y-b)/(q-b)+a)c=!c}if(c)any=true}return any}
@@ -30,13 +31,12 @@ const k=o.tile+o.date,b=best[k];if(!b||o.baseline>b.baseline||(o.baseline===b.ba
 body=((page.links||[]).find(l=>l.rel==='next')||{}).body}
 return Object.values(best).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.tile<b.tile?-1:1)}
 
-let bytes=0;
-async function read(im,name,b,m){for(let t=0;;t++){try{const f=await GeoTIFF.fromUrl(im.files[name],{cacheSize:4}),g=await f.getImage(0),[x,y]=im.corner;
+async function read(im,name,b,m){for(let t=0;;t++){try{const f=await GeoTIFF.fromUrl(im.files[name]),g=await f.getImage(0),[x,y]=im.corner;
 return await g.readRasters({window:[Math.round((b[0]-x)/m),Math.round((y-b[3])/m),Math.round((b[2]-x)/m),Math.round((y-b[1])/m)]})}catch(e){if(t>2)throw new CannotAnswer(`The satellite image of ${im.date} could not be read. Check the internet connection, or try again later.`);await new Promise(r=>setTimeout(r,1500*(t+1)))}}}
 async function clearView(im,b,w,h){const s=(await read(im,'scl',b,20))[0],o=new Uint8Array(w*h);for(let i=0;i<h;i++)for(let j=0;j<w;j++)o[i*w+j]=CLEAR.has(s[(i>>1)*(w>>1)+(j>>1)])?1:0;return o}
 const HAZE=.09;
 function darkest(R){const s=Float64Array.from(R.filter(v=>v>0)).sort();if(!s.length)return 0;const k=(s.length-1)*.1,i=Math.floor(k);return s[i]+(k-i)*((s[i+1]??s[i])-s[i])}
-function greenOf(R,N,clear,shift){const o=new Uint8Array(R.length);for(let i=0;i<R.length;i++){if(!clear[i]||!R[i]||!N[i]){o[i]=NO;continue}const a=Math.max(N[i]-shift,1),c=Math.max(R[i]-shift,1);o[i]=Math.round(Math.max(0,(a-c)/(a+c))*100)}return o}
+function greenOf(R,N,clear,shift){const o=new Uint8Array(R.length);for(let i=0;i<R.length;i++){if(!clear[i]||!R[i]||!N[i]){o[i]=NO;continue}const a=Math.max(N[i]-shift,1),c=Math.max(R[i]-shift,1);o[i]=even(Math.max(0,(a-c)/(a+c))*100)}return o}
 // null where a veil of cloud lies over the ground. The archive's label for the brightness shift is wrong for many images, so the numbers decide
 async function greenness(im,b,clear){const R=(await read(im,'red',b,10))[0],dark=darkest(R),shift=dark>1000?im.shift:0;if(!dark||(dark-shift)/1e4>HAZE)return null;return greenOf(R,(await read(im,'nir',b,10))[0],clear,shift)}
 

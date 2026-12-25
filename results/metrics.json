@@ -1794,18 +1794,18 @@
   }
  },
  "live": {
-  "sites": 42,
-  "errors": 1,
-  "loss_sites": 17,
-  "loss_said": 15,
-  "same_season_as_test": 14,
+  "sites": 37,
+  "errors": 0,
+  "loss_sites": 13,
+  "loss_same_answer": 13,
+  "loss_same_season": 13,
+  "loss_same_dates": 13,
   "quiet_sites": 24,
-  "quiet_same_as_test": 23,
-  "dated": 15,
-  "dates_fit_pictures": 13,
-  "days_between_median": 43,
-  "days_between_longest": 110,
-  "seconds_median": 86
+  "quiet_same_answer": 24,
+  "seconds_median": 79,
+  "loss_share_compared": 13,
+  "loss_share_same": 12,
+  "loss_share_gap_most": 0.9
  },
  "first_run": {
   "false": {

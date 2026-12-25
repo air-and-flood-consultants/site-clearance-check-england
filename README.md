@@ -121,7 +121,7 @@ Aerial photographs with dates, such as the older pictures in Google Earth, are m
 - **It needs a season afterwards.** A fall in the latest season is reported as such, because it may come back.
 - **It starts in 2018.** A site that was bare in 2018 and 2019 gets "cannot tell".
 - **Green is not the same as valuable.** It says nothing about the type or condition of a habitat. Old grassland ploughed and sown with a crop stays green.
-- **Dates are the two images around the change,** typically 45 days apart in the test and 125 at most. At 3 of 35 sites they did not fit the yearly pictures we labelled from.
+- **Dates are the two images around the change,** typically 45 days apart in the test and 125 at most. At 3 of 35 sites they did not fit the yearly pictures we labelled from. We also looked at the colour pictures of the two dates at 13 sites. At 9 bare ground appears or grows between them, and at 4 we could not see it. So treat the dates as a guide to where to look.
 - **Where it was tested:** farmland, grass, scrub, heath, woodland and building sites, from 0.1 to 30 hectares, inland and near towns. Not on beaches, tidal land, quarries or moorland burning.
 - **We labelled the building sites ourselves, by eye,** from one picture a year, and no second person checked them. All labels are in `scripts/labels.csv`.
 - **The test sites were drawn at random from public maps.** Their outlines and labels are here so that the test can be repeated. A label says what a picture shows, and nothing about an owner or a permission.

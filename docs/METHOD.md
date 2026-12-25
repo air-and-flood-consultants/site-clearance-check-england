@@ -123,7 +123,13 @@ The ranges are the middle 95% when whole squares are drawn again.
 
 ## The finished tool, over the internet
 
-LIVE
+The test above ran the tool on stored copies of the images. To see that a user gets the same, we ran it over the internet (`scripts/live_check.py`) on 37 sites of the fresh test: 13 building sites it had found and 24 sites with no known loss. It gave the same answer at 37 of them, the same season at 13 of the 13 and the same two dates at 13. Half of the checks took 79 seconds or less, with three running at once.
+
+The share of the site can still differ a little. The test read one satellite tile and stopped at the edge of the test square, and a live check takes the best tile and all the land around. At 12 of the 13 building sites the share was the same, and at the other it was 0.9 points off. At one more site, checked later, a fall in the latest season was on 70% of the site in the test and on 74% live.
+
+**The page** does the same steps in the visitor's browser. We gave it the same pieces of images as the Python tool at four sites: a loss in two seasons, a loss on a small site, a suspicion that the second look did not bear out, and a fall in the latest season only. The answer, the words, the notes, the dates and every season were the same at all four. `scripts/check_page.py` repeats this.
+
+**The two dates, by eye.** For those 13 building sites we looked at the colour picture of the first date beside that of the second. At 9 bare ground appears or grows between them. At 4 we could not see the change: two were pale or brown grass in both, one lay in the shadow of a building, and one was very small. What we saw at each is in `scripts/looked_at_dates.csv`. The dates are where the greenness fell most, and at some sites work had clearly begun before.
 
 ## What would make it better
 

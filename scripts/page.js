@@ -1,5 +1,5 @@
 // tool.py in the browser: the same steps, the same words
-const S=DATA.settings,FIRST=2018,$=i=>document.getElementById(i),pct=v=>v==null?'not known':Math.round(v*100)+'%';
+const S=DATA.settings,FIRST=2018,$=i=>document.getElementById(i),pct=v=>v==null?'not known':even(v*100)+'%';
 const day=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 const both=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 function frame(polys,corner){const[x,y]=corner,p=polys.flat(2),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
@@ -33,10 +33,10 @@ else if(!st.length||top<S.least_green){out.answer='cannot tell';out.why=`In 2018
 else out.answer='no lasting loss seen';
 if(unseen.length&&out.answer!=='cannot tell')out.warnings.push(`Too few clear views in ${unseen.join(', ')}. A change in that season could be missed or dated a year out.`);
 if(st.length&&top>=S.least_green&&top<.5&&out.answer==='no lasting loss seen')out.warnings.push(`Only ${pct(top)} of the site was green in 2018 or 2019. The answer is about that part.`);
-if(best){const i=years.indexOf(best.r.season),v=q=>{const l=[];for(let p=0;p<N;p++)if(best.gone[p])l.push(q[p]);return Math.round(median(l))},q=out.loss;q.greenness_before=v(f[i].before);q.greenness_after=v(peak[i]);
+if(best){const i=years.indexOf(best.r.season),v=q=>{const l=[];for(let p=0;p<N;p++)if(best.gone[p])l.push(q[p]);return even(median(l))},q=out.loss;q.greenness_before=v(f[i].before);q.greenness_after=v(peak[i]);
 if(q.greenness_after>=S.green_from)out.warnings.push(`The ground that changed was still fairly green afterwards (${q.greenness_after} on a scale from 0 to 100, against ${q.greenness_before} before). Grass where trees stood looks like this, and so does a poorer crop.`)}
 const ends=rows.slice(-2).map(r=>r.green_share).filter(v=>v!=null);
-if(out.answer==='no lasting loss seen'&&st.length===2&&ends.length===2&&Math.min(...st)-Math.max(...ends)>=S.share)out.warnings.push(`The green share of the site went down in smaller steps, from ${pct(Math.min(...st))} in 2018 and 2019 to ${pct(Math.max(...ends))} or less in the last two seasons. Look at the seasons one by one, and check a smaller outline around the part that changed.`);
+if(out.answer==='no lasting loss seen'&&st.length===2&&ends.length===2&&Math.min(...st)-Math.max(...ends)>=S.share)out.warnings.push(`The green share of the site went down in smaller steps, from ${pct(Math.min(...st))} or more in 2018 and 2019 to ${pct(Math.max(...ends))} or less in the last two seasons. Look at the seasons one by one, and check a smaller outline around the part that changed.`);
 const back=rows.filter(r=>r.lost_share!=null&&r.lost_share<S.share&&S.share<=r.fell_share).map(r=>r.season);
 if(back.length)out.warnings.push(`In ${back.join(' and ')} much of the site was less green, and it had come back a season later. This is common on farmland. It can also be ground that was cleared and then grew weeds, so look at a picture of that season.`);return out}
 
@@ -66,15 +66,15 @@ if(applied&&applied>now)throw new CannotAnswer('That application date is in the 
 const pts=ll.flat(2);if(!pts.some(p=>inEngland(p[0],p[1])))throw new CannotAnswer('That site is not in England. The rule on earlier clearance is in English planning law, and the method was only tested in England.');
 const dry=pts.filter(p=>inEngland(p[0],p[1])).length;if(dry<pts.length/2)throw new CannotAnswer(DATA.edge);const edge=dry<pts.length?[DATA.part]:[];
 if(size>100)throw new CannotAnswer(`That outline is ${Math.round(size).toLocaleString('en-GB')} hectares. The tool takes up to 100. Check the outline, or split the site.`);
-if(size<S.least_hectares)return{site,warnings:[],answer:'cannot tell',says:`Cannot tell. The site is ${size.toFixed(2)} hectares, and under ${S.least_hectares} hectares the squares of 10 metres are too coarse.`};
+if(size<S.least_hectares)return{site,warnings:edge,answer:'cannot tell',says:`Cannot tell. The site is ${size.toFixed(2)} hectares, and under ${S.least_hectares} hectares the squares of 10 metres are too coarse.`};
 say('Looking for images');const r=ll[0][0],cx=mean(r.slice(1).map(p=>p[0])),cy=mean(r.slice(1).map(p=>p[1]));let found=await search(cx,cy,FIRST+'-04-01',now,80);if(!found.length)throw new CannotAnswer('The image search found nothing here.');
 const{v,polys,b}=tileFor(found,ll);found=found.filter(i=>i.tile===v.tile);const w=Math.round((b[2]-b[0])/10),h=Math.round((b[3]-b[1])/10),m=maskOf(polys,b,w,h);
-if(m.n<S.least_pixels)return{site,warnings:[],answer:'cannot tell',says:`Cannot tell. Only ${m.n} squares of 10 metres have their middle inside the site, and at least ${S.least_pixels} are needed. It is too small or too narrow.`};
+if(m.n<S.least_pixels)return{site,warnings:edge,answer:'cannot tell',says:`Cannot tell. Only ${m.n} squares of 10 metres have their middle inside the site, and at least ${S.least_pixels} are needed. It is too small or too narrow.`};
 let deep=0;for(let i=0;i<h;i++)for(let j=0;j<w;j++)if(m.inside[i*w+j])deep=Math.max(deep,distanceTo(polys,b[0]+(j+.5)*10,b[3]-(i+.5)*10));
-if(deep<5)return{site,warnings:[],answer:'cannot tell',says:'Cannot tell. The site is about 10 metres wide or less, so every square of 10 metres is mixed with the land next to it.'};
+if(deep<5)return{site,warnings:edge,answer:'cannot tell',says:'Cannot tell. The site is about 10 metres wide or less, so every square of 10 metres is mixed with the land next to it.'};
 const groups={};for(const i of found)for(const[p,q]of PARTS)if(p<=i.date.slice(5)&&i.date.slice(5)<=q)(groups[i.date.slice(0,4)+p]=groups[i.date.slice(0,4)+p]||[]).push(i);
 const list=Object.keys(groups).sort().map(k=>groups[k]);let k=0;const step=(text,n)=>()=>say(`${text}: ${++k} of ${n}`);
-const got=await clearest(list,b,m,w,h,6,step('Reading clear images',list.length));if(!got.length)return{site,warnings:[],answer:'cannot tell',says:'Cannot tell. There was no clear view of the site.'};
+const got=await clearest(list,b,m,w,h,6,step('Reading clear images',list.length));if(!got.length)return{site,warnings:edge,answer:'cannot tell',says:'Cannot tell. There was no clear view of the site.'};
 const st=stackOf(got);let out=judge(st.g,st.d,m,now),more=[];
 if(out.loss){// three images a year can miss the weeks in which a crop is green, so a suspected loss is judged again with one image for every month
 const first=out.seasons,only=first.filter(r=>(r.lost_share||0)>=S.share).map(r=>r.season),years=new Set(only.flatMap(y=>[y-2,y-1,y,y+1])),mm={};
