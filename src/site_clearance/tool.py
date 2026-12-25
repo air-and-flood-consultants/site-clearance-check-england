@@ -177,9 +177,10 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
         out.pop("gone", None)
         if pictures:
             tell("Reading two pictures")
-            y = out["loss"]["season"] if out.get("loss") else None
+            lost = [out["loss"]["season"], *out["loss"]["other_seasons"]] if out.get("loss") else []
+            y, z = min(lost, default=None), max(lost, default=None)  # before the first of the losses, and in the season of the last
             first = [g[0] for g in got if "visual" in g[0]["files"] and (y is None or int(g[0]["date"][:4]) < y)]
-            last = [g[0] for g in got if "visual" in g[0]["files"] and (y is None or int(g[0]["date"][:4]) >= y)]
+            last = [g[0] for g in got if "visual" in g[0]["files"] and (z is None or int(g[0]["date"][:4]) >= z)]
             if first and last:
                 a = first[-1] if y else first[0]
                 b = min((q for q in last if y is None or int(q["date"][:4]) == int(last[0]["date"][:4])), key=lambda q: abs(int(q["date"][5:7]) - int(a["date"][5:7]))) if y else last[-1]
@@ -298,7 +299,10 @@ def _words(out: dict, applied, now):
     else:
         r, least = [r for r in out["seasons"] if r["lost_share"] is not None], settings()["share"]
         when = f" from {r[0]['season']} to {r[-1]['season']}" if r else ""
-        text = f"No sudden lasting loss of green cover on {least:.0%} of the site or more seen{when}."
+        if any("in smaller steps" in w for w in out["warnings"]):
+            text = f"Green cover on this site went down in smaller steps{when}. In no single season was {least:.0%} of the site or more lost for good, which is what we call a sudden loss."
+        else:
+            text = f"No sudden lasting loss of green cover on {least:.0%} of the site or more seen{when}."
         top = max(r, key=lambda v: v["lost_share"], default=None)
         if top and top["lost_share"] >= 0.1:
             text += f" The most in one season was {top['lost_share']:.0%}, in {top['season']}. " + ("That is only a few squares of 10 metres, too few to call a loss." if top["lost_share"] >= least else "That is too small a share for us to call a loss, but look at the pictures of that season.")

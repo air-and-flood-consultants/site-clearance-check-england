@@ -54,7 +54,8 @@ if(applied){const s2=side(q.between,applied);t+={before:` That is before the app
 else t+=' There were too few clear images to narrow the dates down.';if(q.other_seasons.length)t+=` More went in ${q.other_seasons.join(' and ')}. Together that is ${pct(q.share_with_other_seasons)} of the site.`}
 else if(a==='fall in the latest season only'){const r=o.seasons[o.seasons.length-1];t=`${pct(r.fell_share)} of the site was much less green in ${r.season} than in the seasons before. It takes another season to know whether that lasts.`}
 else if(a==='cannot tell')t='Cannot tell. '+o.why;
-else{const r=o.seasons.filter(v=>v.lost_share!=null);t=`No sudden lasting loss of green cover on ${pct(S.share)} of the site or more seen${r.length?` from ${r[0].season} to ${r[r.length-1].season}`:''}.`;
+else{const r=o.seasons.filter(v=>v.lost_share!=null);const w=r.length?` from ${r[0].season} to ${r[r.length-1].season}`:'';
+t=o.warnings.some(v=>v.includes('in smaller steps'))?`Green cover on this site went down in smaller steps${w}. In no single season was ${pct(S.share)} of the site or more lost for good, which is what we call a sudden loss.`:`No sudden lasting loss of green cover on ${pct(S.share)} of the site or more seen${w}.`;
 const top=r.reduce((p,q)=>!p||q.lost_share>p.lost_share?q:p,null);if(top&&top.lost_share>=.1)t+=` The most in one season was ${pct(top.lost_share)}, in ${top.season}. `+(top.lost_share>=S.share?'That is only a few squares of 10 metres, too few to call a loss.':'That is too small a share for us to call a loss, but look at the pictures of that season.');t+=' Small losses, single trees and hedges can be missed.'}o.says=t;return o}
 
 const near=(d,y)=>`${y-2}-06-01`<=d&&d<=`${y}-09-30`;  // whether an image helps to date a loss first seen in that season
@@ -85,7 +86,7 @@ if(gone.length)out.warnings.push(`For ${gone.join(' and ')} three images a year 
 out.site={...site,pixels:m.n};out.warnings.unshift(...edge);
 if(size<S.small_hectares)out.warnings.push(`This is a small site, only ${m.n} squares of 10 metres. The edges are blurred, so the share and the dates are rough.`);
 if(out.loss){const y=out.loss.season,s2=stackOf(more.filter(g=>near(g.v.date,y))),t=s2.g.length?when(s2.g,s2.d,out.gone,m.around,y):null;out.loss.between=t?t.slice(0,2):null;if(t)out.loss.images_used=t[2]}
-delete out.gone;say('Reading two pictures');const y=out.loss&&out.loss.season,vis=got.map(g=>g.v).filter(q=>q.files.visual),first=vis.filter(q=>!y||+q.date.slice(0,4)<y),lasts=vis.filter(q=>!y||+q.date.slice(0,4)>=y);
+delete out.gone;say('Reading two pictures');const lost=out.loss?[out.loss.season,...out.loss.other_seasons]:[],y=out.loss&&Math.min(...lost),z=Math.max(...lost),vis=got.map(g=>g.v).filter(q=>q.files.visual),first=vis.filter(q=>!y||+q.date.slice(0,4)<y),lasts=vis.filter(q=>!y||+q.date.slice(0,4)>=z);
 if(first.length&&lasts.length){const a=y?first[first.length-1]:first[0],mo=q=>+q.date.slice(5,7),c=y?lasts.filter(q=>q.date.slice(0,4)===lasts[0].date.slice(0,4)).reduce((p,q)=>Math.abs(mo(q)-mo(a))<Math.abs(mo(p)-mo(a))?q:p):lasts[lasts.length-1];
 out.pictures=await Promise.all([a,c].map(async q=>{const d=await read(q,'visual',b,10),e=document.createElement('canvas');e.width=w;e.height=h;const x=e.getContext('2d'),im=x.createImageData(w,h);for(let p=0;p<w*h;p++){for(let z=0;z<3;z++)im.data[p*4+z]=Math.min(255,d[z][p]*1.4);im.data[p*4+3]=255}x.putImageData(im,0,0);return{date:q.date,src:e.toDataURL(),b,polys}}))}
 return words(out,applied)}

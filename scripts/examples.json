@@ -1,11 +1,11 @@
 [
- {"name": "HS2 works at West Ruislip, London", "site": "51.5725, -0.4434", "hectares": 5, "about": "Public works, built with permission. The square is ours, not the edge of the works."},
- {"name": "HS2 Interchange, Solihull", "site": "52.4508, -1.7008", "hectares": 10, "about": "Public works, built with permission. The square is ours, not the edge of the works."},
- {"name": "Havant Thicket reservoir, Hampshire", "site": "50.8835, -0.9825", "hectares": 20, "about": "A new reservoir, built with permission. The square is ours, not the edge of the works."},
  {"name": "Sizewell C, Suffolk", "site": "52.2247, 1.6141", "hectares": 12, "about": "A new power station, built with permission. The square is ours, not the edge of the works."},
+ {"name": "Havant Thicket reservoir, Hampshire", "site": "50.8835, -0.9825", "hectares": 20, "about": "A new reservoir, built with permission. The square is ours, not the edge of the works."},
+ {"name": "HS2 works at West Ruislip, London", "site": "51.5725, -0.4434", "hectares": 5, "about": "Public works, built with permission, that took the green cover a part at a time. The square is ours, not the edge of the works."},
+ {"name": "HS2 Interchange, Solihull", "site": "52.4508, -1.7008", "hectares": 10, "about": "Public works, built with permission, that took the green cover a part at a time. The square is ours, not the edge of the works."},
  {"name": "Hyde Park, London", "site": "51.5085, -0.1640", "hectares": 30, "about": "The grass went brown in the summer of 2022 and came back. That is not a loss."},
  {"name": "Epping Forest, Essex", "site": "51.6550, 0.0400", "hectares": 20, "about": "Old woodland, with no change to find."},
- {"name": "Farmland near Spalding, Lincolnshire", "site": "52.7600, -0.0600", "hectares": 6, "about": "Crops change the look of a field every year. Farmland is where the tool is wrong most often."},
+ {"name": "Farmland near Spalding, Lincolnshire", "site": "52.7600, -0.0600", "hectares": 6, "about": "Crops change the look of a field every year. Farmland is where a fall in green cover means least."},
  {"name": "Trafalgar Square, London", "site": "51.5080, -0.1281", "hectares": 1, "about": "Paved long before the images start."},
  {"name": "A corner of Hyde Park, London", "site": "51.5085, -0.1640", "hectares": 0.06, "about": "Smaller than the tool can judge."}
 ]

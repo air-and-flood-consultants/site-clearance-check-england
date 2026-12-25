@@ -92,6 +92,27 @@ def test_a_loss_on_a_small_share_is_said_but_not_called():
     assert "The most in one season" not in ask(Sky())["says"]
 
 
+class Steps(Sky):
+    """A fifth of the site goes in each of three winters."""
+
+    def __init__(self, share, **k):
+        super().__init__(**k)
+        self.share = share
+
+    def greenness(self, v, b, clear):
+        inside, _ = self._inside(b)
+        k, g = np.flatnonzero(inside), np.full(inside.size, 80, "u1")
+        g[k[: round(len(k) * self.share * sum(v["date"] > d for d in ("2021-11-20", "2022-11-20", "2023-11-20")))]] = 15
+        return g.reshape(inside.shape)
+
+
+def test_a_site_that_goes_in_steps_is_not_called_unchanged():
+    r = ask(Steps(0.2))
+    assert r["answer"] == "no lasting loss seen" and r["says"].startswith("Green cover on this site went down in smaller steps from 2020 to 2025. In no single season")
+    r = ask(Steps(0.3, files=("red", "visual")), pictures=True)
+    assert r["loss"]["other_seasons"] == [2023, 2024] and [p["date"][:4] for p in r["pictures"]] == ["2021", "2024"]
+
+
 def test_a_fall_that_came_back_is_a_note_and_not_a_loss():
     r = ask(Sky(lambda d: 20 if d[:4] == "2022" else 80))
     assert r["answer"] == "no lasting loss seen" and any("In 2022 much of the site was less green, and it had come back" in w for w in r["warnings"])
