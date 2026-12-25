@@ -69,6 +69,18 @@ def whole_series(g, dates, inside, around):
     return np.array(now), np.array(later)
 
 
+def two_years(g, dates, clear, inside, around):
+    """The greenest of three images in 2025 beside the greenest of 2018 or 2019, less the change on the land around. Two moments, with no search
+    season by season, no wait for the next season and no second look."""
+    k = mo.pick(dates, [float((v[inside] != 255).mean()) for v in g], [1 - c for c in clear])
+    a, b, last = mo.seasons(g[k], [dates[i] for i in k], [2018, 2019, 2025])
+    before = np.fmax(a, b)
+    ok, d = before >= 50, before - last
+    v = d[around & ok & ~np.isnan(d)]
+    land = max(float(np.median(v)), 0) if len(v) >= 30 else 0
+    return {2025: [share((ok & (d - land >= t))[inside]) for t in DROPS]}
+
+
 def one(g, wet, dates, clear, inside, around):
     r = {"pixels": int(inside.sum())}
     peak, mid = mo.seasons(g, dates, YEARS), midsummer(g, dates)
@@ -104,6 +116,7 @@ def one(g, wet, dates, clear, inside, around):
         days = [dates[i] for i in k]
         three = falls(mo.seasons(g[k], days, YEARS))
         r["stored3"], r["either3"] = alone(three), with_moisture(three, falls(mo.seasons(w[k], days, YEARS), 0))
+        r["two"] = two_years(g, dates, clear, inside, around)
         f1, f2 = whole_series(g, dates, inside, around)
         b = every[0]
         r["series"] = {y: [share(((f1[k: k + 12] >= t) & (f2[k: k + 12] >= t / 2) & (b[2 + k // 12] >= 50)).any(0)) for t in DROPS] for y, k in zip(range(2020, 2026), range(0, 72, 12))}
@@ -115,13 +128,15 @@ def main():
     ap.add_argument("--raw", type=Path, required=True)
     ap.add_argument("--part", choices=["choose", "test", "fresh"], default="choose")
     ap.add_argument("--share", default="0/1", help="1/2 does every second square from the second, so that two programs can split the work")
+    ap.add_argument("--add", action="store_true", help="only add the comparison of two years to the files that are there")
     a = ap.parse_args()
     warnings.filterwarnings("ignore", "Mean of empty slice|All-NaN")
     d = gpd.read_file(ROOT / "data/test_sites.geojson")
     k, n = map(int, a.share.split("/"))
     for s in [s for s in json.loads((a.raw / "squares.json").read_text()) if s["part"] == a.part][k::n]:
         path = a.raw / f"scores_{s['id']:02d}.json"
-        if path.exists():
+        have = json.loads(path.read_text()) if path.exists() else {}
+        if have and (not a.add or "two" in next(iter(have.values()))):
             continue
         z = np.load(a.raw / f"green_{s['id']:02d}.npz")
         g, wet, dates, clear = z["green"], z["wet"], z["dates"].tolist(), z["clear"].tolist()
@@ -133,7 +148,11 @@ def main():
             (r0, r1), (c0, c1) = window(shp, s)
             inside, around = mo.masks((r1 - r0, c1 - c0), left + c0 * 10, top - r0 * 10, shp)
             ok = [i for i in range(len(dates)) if not im.veiled(dark[name][i], shift[i])]
-            out[name] = one(g[ok, r0:r1, c0:c1], wet[ok, r0 // 2: r1 // 2, c0 // 2: c1 // 2], [dates[i] for i in ok], [clear[i] for i in ok], inside, around)
+            near, days, views = g[ok, r0:r1, c0:c1], [dates[i] for i in ok], [clear[i] for i in ok]
+            if have:
+                out[name] = {**have[name], "two": two_years(near, days, views, inside, around)}
+            else:
+                out[name] = one(near, wet[ok, r0 // 2: r1 // 2, c0 // 2: c1 // 2], days, views, inside, around)
         path.write_text(json.dumps(out))
         print(s["id"], s["council"], len(out), flush=True)
 

@@ -68,7 +68,7 @@ def judge(d, method, i, least, j=None, only=None):
 
 def says(d, method, drop, second, share):
     """The simple comparisons look at the last summer only, as a person with two pictures would. The others look at every season."""
-    return judge(d, method, DROPS.index(drop), share, None if second is None else DROPS.index(second), only=[2025] if method in ("simple", "near") else None)
+    return judge(d, method, DROPS.index(drop), share, None if second is None else DROPS.index(second), only=[2025] if method in ("simple", "near", "two") else None)
 
 
 def settle(d, method):
@@ -91,7 +91,7 @@ def main():
     print("answers", d.said.value_counts().to_dict())
     d = d[can_judge(d)]
     print({k: int(v.sum()) for k, v in groups(d).items()})
-    for m in ("simple", "near", "midsummer", "peak3", "stored3", "either3", "peak", "series", "either"):
+    for m in ("simple", "near", "two", "midsummer", "peak3", "stored3", "either3", "peak", "series", "either"):
         print(m, *settle(d, m))
     said = d.said.eq("lasting loss")
     print("the tool, with its second look", {k: f"{int((said & v).sum())} of {int(v.sum())}" for k, v in groups(d).items()})

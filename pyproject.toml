@@ -25,7 +25,9 @@ site-clearance-mcp = "site_clearance.mcp_server:main"
 packages = ["src/site_clearance"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"data" = "site_clearance/data"
+"data/england.geojson" = "site_clearance/data/england.geojson"
+"data/settings.json" = "site_clearance/data/settings.json"
+"data/how_good.json" = "site_clearance/data/how_good.json"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

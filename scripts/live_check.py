@@ -67,8 +67,9 @@ def main():
         except (tool.NoAnswer, tool.CannotAnswer) as e:
             return {"site": site, "kind": b.kind[site], "answer": f"error: {e}"}
         q = r.get("loss") or {}
-        out = {"site": site, "kind": b.kind[site], "seconds": round(time.time() - t), "answer": r["answer"], "season": q.get("season"), "between": q.get("between"), "share": q.get("share_of_site"),
-               "same_answer": r["answer"] == stored["answer"], "same_season": q.get("season") == stored["season"], "same_dates": q.get("between") == stored["between"]}
+        out = {"site": site, "kind": b.kind[site], "seconds": round(time.time() - t), "answer": r["answer"], "steps": q.get("steps", []), "share": q.get("share_of_site"),
+               "same_answer": r["answer"] == stored["answer"], "same_season": [v["season"] for v in q.get("steps", [])] == [v["season"] for v in stored["steps"]], "same_dates": [v["between"] for v in q.get("steps", [])] == [v["between"] for v in stored["steps"]]}
+        out["between"] = out["steps"][0]["between"] if out["steps"] else None  # the first step, for the sheet of pictures
         print(out, flush=True)
         return out
 

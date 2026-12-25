@@ -132,9 +132,9 @@ def main():
             try:
                 r = tool.check(site[1], today=TODAY, source=src)
             except tool.CannotAnswer as e:
-                return site[0], {"answer": "refused", "says": str(e), "warnings": [], "season": None, "between": None, "share": None, "after": None, "seasons": None}
+                return site[0], {"answer": "refused", "says": str(e), "warnings": [], "steps": [], "share": None, "after": None, "seasons": None}
             q = r.get("loss") or {}
-            return site[0], {"answer": r["answer"], "says": r["says"], "warnings": r["warnings"], "season": q.get("season"), "between": q.get("between"), "share": q.get("share_of_site"), "after": q.get("greenness_after"),
+            return site[0], {"answer": r["answer"], "says": r["says"], "warnings": r["warnings"], "steps": q.get("steps", []), "small": q.get("small", []), "largest": q.get("largest_season"), "share": q.get("share_of_site"), "after": q.get("greenness_after"),
                              "seasons": r.get("seasons"), **(mine.grid or {})}
 
         with ThreadPoolExecutor(3) as pool:

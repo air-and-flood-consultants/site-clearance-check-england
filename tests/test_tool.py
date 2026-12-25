@@ -1,6 +1,7 @@
 """The tool on made-up ground where the right answer is known. Nothing here uses the internet."""
 
 import csv
+import datetime as dt
 import json
 import threading
 
@@ -57,24 +58,85 @@ def ask(sky, applied=None, where=SURREY, hectares=2.0, **k):
     return tool.check(where, hectares, applied, today=TODAY, source=sky, **k)
 
 
+GONE = ["2022-11-10", "2022-12-10"]
+FAR = tool.settings()["margin_days"] + 1
+
+
+def later(day, n):
+    return (dt.date.fromisoformat(day) + dt.timedelta(n)).isoformat()
+
+
 def test_a_cleared_site_is_dated_and_measured():
-    r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, part=0.6), "2023-06-01")
+    r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, part=0.6), "2024-06-01")
     q = r["loss"]
-    assert r["answer"] == "lasting loss" and q["season"] == 2023 and q["between"] == ["2022-11-10", "2022-12-10"]
-    assert q["share_of_site"] == pytest.approx(0.6, abs=0.01) and q["hectares"] == pytest.approx(1.2, abs=0.05)
-    assert "loss of green cover on 60% of the site" in r["says"] and "between the images of 10 November 2022 and 10 December 2022" in r["says"]
-    assert "That is after 30 January 2020." in r["says"] and "That is before the application of 1 June 2023." in r["says"]
+    assert r["answer"] == "lasting loss" and q["first_season"] == q["largest_season"] == 2023 and [v["between"] for v in q["steps"]] == [GONE]
+    assert q["share_of_site"] == pytest.approx(0.6, abs=0.01) and q["hectares"] == pytest.approx(1.2, abs=0.05) and r["checked"] == TODAY
+    assert "loss of green cover on 60% of the site" in r["says"] and "steps" not in r["says"] and "between the images of 10 November 2022 and 10 December 2022" in r["says"]
+    assert "So it looks to be after 30 January 2020." in r["says"] and "So it looks to be before the application of 1 June 2024." in r["says"]
 
 
-@pytest.mark.parametrize("applied, words", [("2022-06-01", "That is after the application"), ("20/11/2022", "lies between those two images, so this cannot say which came first")])
+@pytest.mark.parametrize("applied, words", [
+    (later(GONE[0], -FAR), "So it looks to be after the application"), (later(GONE[1], FAR), "So it looks to be before the application"),
+    ("20/11/2022", "lies between those two images, so this cannot say which side of it the loss was"), (later(GONE[0], 2 - FAR), "too close to say"), (later(GONE[1], FAR - 2), "too close to say")])
 def test_the_application_date(applied, words):
     assert words in ask(Sky(lambda d: 80 if d < "2022-11-20" else 15), applied)["says"]
 
 
 def test_thirty_january_2020():
-    for gone, side in (("2019-11-15", "before"), ("2020-01-15", "around"), ("2020-02-15", "after")):
+    for gone, side in (("2019-10-01", "before"),("2020-01-15", "between the images"), ("2020-02-15", "too close"), ("2021-01-15", "after")):
         r = ask(Sky(lambda d: 80 if d < gone else 15))
-        assert r["loss"]["against_30_january_2020"] == side, gone
+        assert r["loss"]["steps"][0]["against_30_january_2020"] == side, gone
+
+
+class Two(Sky):
+    """A first part of the site goes in one winter and a second part in another."""
+
+    def __init__(self, first, second, **k):
+        super().__init__(**k)
+        self.first, self.second = first, second
+
+    def greenness(self, v, b, clear):
+        inside, _ = self._inside(b)
+        k, g = np.flatnonzero(inside), np.full(inside.size, 80, "u1")
+        n = [round(len(k) * share) for share, day in (self.first, self.second)]
+        if v["date"] > self.first[1]:
+            g[k[: n[0]]] = 15
+        if v["date"] > self.second[1]:
+            g[k[n[0]: n[0] + n[1]]] = 15
+        return g.reshape(inside.shape)
+
+
+@pytest.mark.parametrize("share", [0.35, 0.22])
+def test_the_first_loss_is_dated_and_not_only_the_largest(share):
+    """The reviewer's site: a part gone by May 2021, more in 2024, application in June 2022. The first part comes first, also where it is too small to be a loss alone."""
+    r = ask(Two((share, "2020-11-20"), (0.55, "2023-11-20"), files=("red", "visual")), "2022-06-01", pictures=True)
+    q, says = r["loss"], r["says"]
+    assert (q["first_season"], q["largest_season"]) == (2021, 2024) and [v["between"][0][:7] for v in q["steps"]] == ["2020-11", "2023-11"]
+    assert q["share_of_site"] == pytest.approx(share + 0.55, abs=0.01) and f"green cover on {q['share_of_site']:.0%} of the site" in says
+    assert "first seen in the growing season of 2021. It went in 2 steps:" in says and "The largest was in 2024." in says
+    assert "Set against the application of 1 June 2022: the loss of 2021 looks to be before it; the loss of 2024 looks to be after it." in says
+    assert "after the application" not in says
+    assert [p["date"][:4] for p in r["pictures"]] == ["2020", "2024"]
+
+
+def test_a_crop_is_not_named_as_an_early_step():
+    class Crop(Two):  # the first part is only a crop: in 2021 and 2022 it is green in May alone, and the image of the spring part is from April
+        def greenness(self, v, b, clear):
+            g = super().greenness(v, b, clear).ravel()
+            k = np.flatnonzero(self._inside(b)[0])[: round(self.first[0] * self._inside(b)[0].sum())]
+            g[k] = 20 if v["date"][:4] in ("2021", "2022") and v["date"][5:7] != "05" else 80
+            return g.reshape(clear.shape)
+
+    r = ask(Crop((0.2, "2020-11-20"), (0.55, "2023-11-20")))
+    assert [v["season"] for v in r["loss"]["steps"]] == [2024]
+
+
+def test_steps_that_cannot_be_placed():
+    step = {"season": 2023, "between": None}
+    for day, side in (("2020-12-31", "after"), ("2022-06-01", "not dated"), ("2023-10-01", "before")):
+        assert tool._side(step, dt.date.fromisoformat(day), 0) == side
+    steps = [{"season": 2021, "k": "before"}, {"season": 2022, "k": "too close"}, {"season": 2023, "k": "after"}, {"season": 2024, "k": "after"}]
+    assert tool._timing(steps, "k", "that day", 0) == " Set against that day: the loss of 2021 looks to be before it; for the loss of 2022 this cannot say; the loss of 2023 and 2024 looks to be after it."
 
 
 def test_what_is_not_a_loss():
@@ -110,7 +172,22 @@ def test_a_site_that_goes_in_steps_is_not_called_unchanged():
     r = ask(Steps(0.2))
     assert r["answer"] == "no lasting loss seen" and r["says"].startswith("Green cover on this site went down in smaller steps from 2020 to 2025. In no single season")
     r = ask(Steps(0.3, files=("red", "visual")), pictures=True)
-    assert r["loss"]["other_seasons"] == [2023, 2024] and [p["date"][:4] for p in r["pictures"]] == ["2021", "2024"]
+    assert [v["season"] for v in r["loss"]["steps"]] == [2022, 2023, 2024] and r["loss"]["share_of_site"] == pytest.approx(0.9, abs=0.01) and [p["date"][:4] for p in r["pictures"]] == ["2021", "2024"]
+
+
+def test_steps_are_seen_when_one_of_the_first_seasons_has_no_view():
+    r = ask(Steps(0.2, hidden=("2019",)))
+    assert r["says"].startswith("Green cover on this site went down in smaller steps") and any("or more in 2018 to 40% or less" in w for w in r["warnings"])
+
+
+def test_a_loss_before_the_first_season_that_can_be_judged_is_pointed_out():
+    r = ask(Sky(lambda d: 80 if d < "2018-11-20" else 15, part=0.5))
+    assert "loss" not in r and any("was 100% in 2018 and 50% in 2019" in w for w in r["warnings"])
+
+
+def test_a_loss_that_goes_on_in_the_latest_season():
+    r = ask(Two((0.4, "2022-11-20"), (0.4, "2026-02-01")))
+    assert r["loss"]["share_of_site"] == pytest.approx(0.4, abs=0.01) and any("In 2026, the latest season, 40% of the site" in w for w in r["warnings"])
 
 
 def test_a_fall_that_came_back_is_a_note_and_not_a_loss():
@@ -164,7 +241,7 @@ def test_a_small_site_has_a_warning():
 def test_a_veiled_image_is_not_used():
     bad = ("2022-11-10", "2022-12-10")
     r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, veiled=bad))
-    assert not set(bad) & set(r["loss"]["between"])
+    assert not set(bad) & set(r["loss"]["steps"][0]["between"])
 
 
 @pytest.mark.parametrize("where, hectares, words", [
@@ -277,12 +354,13 @@ def test_the_page_and_the_spreadsheet(tmp_path, monkeypatch, capsys):
     r = ask(Sky(lambda d: 80 if d < "2022-11-20" else 15, files=("red", "visual")), pictures=True)
     assert [p["date"][:4] for p in r["pictures"]] == ["2022", "2023"]
     text = note.page(r)
-    assert text.count("data:image/png") == 2 and "cannot say who did it" in text and r["says"] in text and "needs another season" in text
+    assert text.count("data:image/png") == 2 and "cannot say who did it" in text and r["says"] in text and "needs another season" in text and "Checked on 25 December 2026" in text
     monkeypatch.setattr(cli, "check", lambda *a, **k: dict(r))
     assert cli.main(["check", SURREY, "--hectares", "2", "--csv", str(tmp_path / "s.csv"), "--note", str(tmp_path / "n.html")]) == 0
     rows = list(csv.DictReader((tmp_path / "s.csv").open(encoding="utf-8-sig")))
-    assert len(rows) == 9 and all(v["caution"] == tool.NOTE and v["answer"] == r["says"] for v in rows)
-    assert "Still gone a season later" in capsys.readouterr().out
+    assert len(rows) == 9 and all(v["caution"] == tool.NOTE and v["answer"] == r["says"] and v["checked_on"] == TODAY and v["how_good"] == r["how_good"] and v["notes"] == " ".join(r["warnings"]) for v in rows)
+    out = capsys.readouterr().out
+    assert "Still gone a season later" in out and "Checked on 25 December 2026" in out
     assert cli.main(["check", SURREY, "--csv", str(tmp_path / "no such folder" / "s.csv")]) == 3
     assert "could not be written" in capsys.readouterr().err
     note.write_csv(ask(Sky(hectares=0.06), hectares=0.06), tmp_path / "none.csv")

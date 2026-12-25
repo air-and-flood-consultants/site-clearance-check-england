@@ -29,7 +29,8 @@ LAW = (
 NOTE = (
     "This shows a loss of green cover seen from space, in squares of 10 metres. It cannot say who did it, why, or whether it was allowed. Trees may be lost to disease or storms, and planned works, "
     "a new crop, a solar farm or a dug pond look the same from above. It does not show the type or condition of the habitat. "
-    "Two dates, where given, are where the greenness fell most. Work can have begun before them or gone on after. Look at the pictures, then at aerial photographs, before you rely on it."
+    "Two dates, where given, are where the greenness fell most. Work can have begun before them or gone on after. Smaller losses in other seasons are not counted. "
+    "Look at the pictures, then at aerial photographs, before you rely on it."
 )
 
 
@@ -136,7 +137,7 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
     size = outline.move(shape, 4326, 27700).area / 1e4
     if size > LARGEST:
         raise CannotAnswer(f"That outline is {size:,.0f} hectares. The tool takes up to {LARGEST:.0f}. Check the outline, or split the site.")
-    base = {"site": {"hectares": round(size, 2), "outline": how}, "law": LAW, "note": NOTE, "how_good": how_good()["words"]}
+    base = {"checked": now.isoformat(), "site": {"hectares": round(size, 2), "outline": how}, "law": LAW, "note": NOTE, "how_good": how_good()["words"]}
     if size < s["least_hectares"]:
         return {**base, "answer": "cannot tell", "says": f"Cannot tell. The site is {size:.2f} hectares, and under {s['least_hectares']} hectares the squares of 10 metres are too coarse.", "warnings": warnings}
     mid = shape.representative_point()
@@ -168,17 +169,14 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
         out["site"] = {**base["site"], "pixels": pixels}
         if size < s["small_hectares"]:
             out["warnings"].append(f"This is a small site, only {pixels} squares of 10 metres. The edges are blurred, so the share and the dates are rough.")
-        if out.get("loss"):
-            y, gone = out["loss"]["season"], out.pop("gone")
-            more = [g for g in more if _near(g[0]["date"], y)]
-            out["loss"]["between"] = None
-            step = model.when(*_stack(more), gone, around, y) if more else None
-            if step:
-                out["loss"]["between"], out["loss"]["images_used"] = list(step[:2]), step[2]
-        out.pop("gone", None)
+        for step in out["loss"]["steps"] + out["loss"]["small"] if out.get("loss") else []:
+            y, gone = step["season"], step.pop("gone")
+            these = [g for g in more if _near(g[0]["date"], y)]
+            dated = model.when(*_stack(these), gone, around, y) if these else None
+            step["between"], step["images_used"] = (list(dated[:2]), dated[2]) if dated else (None, None)
         if pictures:
             tell("Reading two pictures")
-            lost = [out["loss"]["season"], *out["loss"]["other_seasons"]] if out.get("loss") else []
+            lost = [v["season"] for v in out["loss"]["steps"]] if out.get("loss") else []
             y, z = min(lost, default=None), max(lost, default=None)  # before the first of the losses, and in the season of the last
             first = [g[0] for g in got if "visual" in g[0]["files"] and (y is None or int(g[0]["date"][:4]) < y)]
             last = [g[0] for g in got if "visual" in g[0]["files"] and (z is None or int(g[0]["date"][:4]) >= z)]
@@ -187,7 +185,7 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
                 b = min((q for q in last if y is None or int(q["date"][:4]) == int(last[0]["date"][:4])), key=lambda q: abs(int(q["date"][5:7]) - int(a["date"][5:7]))) if y else last[-1]
                 out["pictures"] = [{"date": q["date"], "pixels": source.read(q, "visual", bounds, 10, [1, 2, 3]), "bounds": bounds, "shape": shp} for q in (a, b)]
     _words(out, when_applied, now)
-    return {**out, "warnings": warnings + out["warnings"], "law": LAW, "note": NOTE, "how_good": base["how_good"]}
+    return {"checked": base["checked"], **out, "warnings": warnings + out["warnings"], "law": LAW, "note": NOTE, "how_good": base["how_good"]}
 
 
 def _near(day: str, season: int) -> bool:
@@ -198,31 +196,43 @@ def _near(day: str, season: int) -> bool:
 def _second_look(first, got, found, bounds, inside, around, now, s, pool, source):
     """Three images a year can miss the weeks in which a crop is green. So a suspected loss is judged again with one image for every month.
 
-    Only the seasons suspected at first can be called a loss. Returns the new verdict and the monthly images.
+    Only the seasons suspected at first can be called a loss. Where one stands, the seasons with a smaller loss are looked at again in the
+    same way, so that the first step is dated and not only the largest. Returns the new verdict and the monthly images.
     """
-    seasons = [r["season"] for r in first["seasons"] if (r["lost_share"] or 0) >= s["share"]]
-    years = {y + d for y in seasons for d in (-2, -1, 0, 1)}
-    months = defaultdict(list)
-    for i in found:
-        if any(_near(i["date"], y) for y in seasons) or (int(i["date"][:4]) in years and "04" <= i["date"][5:7] <= "09"):
-            months[i["date"][:7]].append(i)
-    more = _clearest([months[m] for m in sorted(months)], bounds, inside, pool, source, 4)
-    dates = {g[0]["date"] for g in got}
-    every = sorted(got + [g for g in more if g[0]["date"] not in dates], key=lambda g: g[0]["date"])
-    out = _judge(*_stack(every), inside, around, now, s, first["seasons"], seasons)
-    gone = [r["season"] for r in out["seasons"] if r["season"] in seasons and not (r["lost_share"] or 0) >= s["share"]]
+    dates, seen = {g[0]["date"] for g in got}, {}
+
+    def judge(seasons):
+        years = {y + d for y in seasons for d in (-2, -1, 0, 1)}
+        months = defaultdict(list)
+        for i in found:
+            if i["date"][:7] not in seen and (any(_near(i["date"], y) for y in seasons) or (int(i["date"][:4]) in years and "04" <= i["date"][5:7] <= "09")):
+                months[i["date"][:7]].append(i)
+        new = {g[0]["date"][:7]: g for g in _clearest([months[m] for m in sorted(months)], bounds, inside, pool, source, 4)}
+        seen.update({m: new.get(m) for m in months})
+        every = sorted(got + [g for g in seen.values() if g and g[0]["date"] not in dates], key=lambda g: g[0]["date"])
+        return _judge(*_stack(every), inside, around, now, s, first["seasons"], seasons, called)
+
+    called = [r["season"] for r in first["seasons"] if (r["lost_share"] or 0) >= s["share"]]
+    small = [r["season"] for r in first["seasons"] if s["least_step"] <= (r["lost_share"] or 0) < s["share"]]
+    out = judge(called)
+    if out.get("loss") and small:
+        out = judge(sorted(called + small))
+    gone = [r["season"] for r in out["seasons"] if r["season"] in called and not (r["lost_share"] or 0) >= s["share"]]
     if gone:
         out["warnings"].append(f"For {' and '.join(map(str, gone))} three images a year suggested a loss, and a second look with an image for every month did not bear it out. So it is not called one. This is common on farmland.")
-    return out, more
+    return out, sorted((g for g in seen.values() if g), key=lambda g: g[0]["date"])
 
 
-def _judge(green, dates, inside, around, now, s, first=None, only=None) -> dict:
-    """The seasons and the verdict, before any words. On the second look only the seasons in ``only`` are judged again; the others keep their ``first`` figures."""
+def _judge(green, dates, inside, around, now, s, first=None, only=None, called=None) -> dict:
+    """The seasons and the verdict, before any words. On the second look only the seasons in ``only`` are judged again; the others keep their
+    ``first`` figures. Only a season in ``called`` can make it a loss. At a loss, every season that took ``step`` of the site or more is a step of it, and
+    those from ``least_step`` up to that are kept apart as ``small``.
+    """
     last = now.year if now.month >= 10 else now.year - 1
     years = list(range(FIRST, last + 1))
     peak = model.seasons(green, dates, years)
     before, fall, still = model.falls(peak, around, s["green_from"])
-    n, rows, best, together = int(inside.sum()), [], None, np.zeros_like(inside)
+    n, rows, loss, steps = int(inside.sum()), [], False, []
     for i, y in enumerate(years):
         known = np.isfinite(peak[i]) & inside
         once, lasting = model.lost(before[i], fall[i], still[i], s["drop"], green_from=s["green_from"])
@@ -234,18 +244,20 @@ def _judge(green, dates, inside, around, now, s, first=None, only=None) -> dict:
             rows.append(first[i])
             continue
         rows.append(row)
-        if row["lost_share"] is not None and row["lost_share"] >= s["share"]:
-            together |= lasting & inside
-        if row["lost_share"] is not None and row["lost_share"] >= s["share"] and (lasting & inside).sum() >= s["least_lost"]:
-            if best is None or row["lost_share"] > best[1]["lost_share"]:
-                best = (i, row, lasting & inside)
+        gone = lasting & inside
+        if row["lost_share"] is None or row["lost_share"] < s["least_step"] or gone.sum() < s["least_lost"]:
+            continue
+        steps.append({"season": y, "share_of_site": row["lost_share"], "hectares": round(float(gone.sum()) / 100, 2), "gone": gone,
+                      "greenness_before": round(float(np.median(before[i][gone]))), "greenness_after": round(float(np.median(peak[i][gone])))})
+        loss = loss or (row["lost_share"] >= s["share"] and (called is None or y in called))
     out = {"seasons": rows, "warnings": []}
     unseen = [r["season"] for r in rows if not r["seen"]]
     started = [r["green_share"] for r in rows[:2] if r["green_share"] is not None]
-    if best:
-        i, row, gone = best
-        out.update(answer="lasting loss", gone=gone, loss={"season": row["season"], "share_of_site": row["lost_share"], "hectares": round(float(gone.sum()) / 100, 2),
-                                                             "greenness_before": round(float(np.median(before[i][gone]))), "greenness_after": round(float(np.median(peak[i][gone]))), "other_seasons": [r["season"] for r in rows if r is not row and (r["lost_share"] or 0) >= s["share"]], "share_with_other_seasons": round(float(together.sum()) / n, 3)})
+    if loss:
+        small, steps = [v for v in steps if v["share_of_site"] < s["step"]], [v for v in steps if v["share_of_site"] >= s["step"]]
+        top, whole = max(steps, key=lambda v: v["share_of_site"]), np.any([v["gone"] for v in steps], axis=0)
+        out.update(answer="lasting loss", loss={"share_of_site": round(float(whole.sum()) / n, 3), "hectares": round(float(whole.sum()) / 100, 2), "first_season": steps[0]["season"], "largest_season": top["season"],
+                                                "greenness_before": top["greenness_before"], "greenness_after": top["greenness_after"], "steps": steps, "small": small})
     elif rows[-1]["fell_share"] is not None and rows[-1]["fell_share"] >= s["share"]:
         out["answer"] = "fall in the latest season only"
     elif len(unseen) > 1:
@@ -260,38 +272,78 @@ def _judge(green, dates, inside, around, now, s, first=None, only=None) -> dict:
         out["warnings"].append(f"Too few clear views in {', '.join(map(str, unseen))}. A change in that season could be missed or dated a year out.")
     if started and s["least_green"] <= max(started) < 0.5 and out["answer"] == "no lasting loss seen":
         out["warnings"].append(f"Only {max(started):.0%} of the site was green in 2018 or 2019. The answer is about that part.")
-    if best and out["loss"]["greenness_after"] >= s["green_from"]:
+    if loss and out["loss"]["greenness_after"] >= s["green_from"]:
         out["warnings"].append(f"The ground that changed was still fairly green afterwards ({out['loss']['greenness_after']} on a scale from 0 to 100, against {out['loss']['greenness_before']} before). Grass where trees stood looks like this, and so does a poorer crop.")
+    early = [v for v in out["loss"]["small"] if v["season"] < steps[0]["season"]] if loss else []
+    if early:
+        each = _listed([f"{v['share_of_site']:.0%} in {v['season']}" for v in early])
+        out["warnings"].append(f"Before {steps[0]['season']} a smaller part of the site also looked gone: {each}. That is under {s['step']:.0%} of the site, too little to count, so it is not in the figures. Look at the pictures of those years if it matters what went first.")
     ends = [r["green_share"] for r in rows[-2:] if r["green_share"] is not None]
-    if out["answer"] == "no lasting loss seen" and len(started) == 2 and len(ends) == 2 and min(started) - max(ends) >= s["share"]:
-        out["warnings"].append(f"The green share of the site went down in smaller steps, from {min(started):.0%} or more in 2018 and 2019 to {max(ends):.0%} or less in the last two seasons. Look at the seasons one by one, and check a smaller outline around the part that changed.")
+    if out["answer"] == "no lasting loss seen" and started and len(ends) == 2 and min(started) - max(ends) >= s["share"]:
+        since = " and ".join(str(r["season"]) for r in rows[:2] if r["green_share"] is not None)
+        out["warnings"].append(f"The green share of the site went down in smaller steps, from {min(started):.0%} or more in {since} to {max(ends):.0%} or less in the last two seasons. Look at the seasons one by one, and check a smaller outline around the part that changed.")
+    if len(started) == 2 and started[0] - started[1] >= s["share"]:
+        out["warnings"].append(f"The green share of the site was {started[0]:.0%} in 2018 and {started[1]:.0%} in 2019. The tool cannot tell a loss in 2019 from a passing change, so look at pictures of those two years.")
+    if loss and (rows[-1]["fell_share"] or 0) >= s["share"]:
+        out["warnings"].append(f"In {rows[-1]['season']}, the latest season, {rows[-1]['fell_share']:.0%} of the site was much less green than before. It takes another season to know whether that lasts, so it is not counted here.")
     back = [r["season"] for r in rows if r["lost_share"] is not None and r["lost_share"] < s["share"] <= r["fell_share"]]
     if back:
         out["warnings"].append(f"In {' and '.join(map(str, back))} much of the site was less green, and it had come back a season later. This is common on farmland. It can also be ground that was cleared and then grew weeds, so look at a picture of that season.")
     return out
 
 
-def _side(between, d: dt.date) -> str:
-    a, b = (dt.date.fromisoformat(v) for v in between)
-    return "before" if b <= d else "after" if a >= d else "around"
+LAW_DAY = dt.date(2020, 1, 30)
+
+
+def _side(step: dict, d: dt.date, margin: int) -> str:
+    """Whether a step of the loss looks to be before or after a day: "before", "after", "between the images", "too close" or "not dated"."""
+    if not step["between"]:  # the ground was still green in one of the two seasons before, and no longer in this one
+        return "before" if d > dt.date(step["season"], 9, 30) else "after" if d < dt.date(step["season"] - 2, 4, 1) else "not dated"
+    a, b = (dt.date.fromisoformat(v) for v in step["between"])
+    room = dt.timedelta(margin)
+    return "before" if b + room <= d else "after" if a - room >= d else "between the images" if a < d < b else "too close"
+
+
+def _listed(v) -> str:
+    v = list(map(str, v))
+    return v[0] if len(v) == 1 else f"{', '.join(v[:-1])} and {v[-1]}"
+
+
+def _timing(steps, key: str, name: str, margin: int) -> str:
+    """One sentence that sets the steps of a loss against a day. ``key`` is where each step holds its side."""
+    sides = [v[key] for v in steps]
+    if len(steps) == 1 or set(sides) in ({"before"}, {"after"}):
+        it, big = "it" if len(steps) == 1 else "every step", name[0].upper() + name[1:]
+        return {"before": f" So {it} looks to be before {name}.", "after": f" So {it} looks to be after {name}.",
+                "between the images": f" {big} lies between those two images, so this cannot say which side of it the loss was.",
+                "too close": f" {big} is less than {margin} days from those images, too close to say which side of it the loss was.",
+                "not dated": f" This cannot say which side of {name} it was."}[sides[0]]
+    parts = []
+    for side in dict.fromkeys(v if v in ("before", "after") else "" for v in sides):
+        years = [v["season"] for v in steps if (v[key] == side if side else v[key] not in ("before", "after"))]
+        parts.append(f"the loss of {_listed(years)} looks to be {side} it" if side else f"for the loss of {_listed(years)} this cannot say")
+    return f" Set against {name}: {'; '.join(parts)}."
 
 
 def _words(out: dict, applied, now):
-    a, law = out["answer"], dt.date(2020, 1, 30)
+    a, s = out["answer"], settings()
     if a == "lasting loss":
-        q = out["loss"]
-        text = f"A lasting {'loss of' if q['greenness_after'] < settings()['green_from'] else 'fall in'} green cover on {q['share_of_site']:.0%} of the site ({q['hectares']} hectares), first seen in the growing season of {q['season']}."
-        if q["between"]:
-            text += f" It fell between the images of {day(q['between'][0])} and {day(q['between'][1])}."
-            q["against_30_january_2020"] = _side(q["between"], law)
-            text += {"before": " That is before 30 January 2020.", "after": " That is after 30 January 2020.", "around": " 30 January 2020 lies between those two images, so this cannot say which side of it the loss was."}[q["against_30_january_2020"]]
-            if applied:
-                q["against_the_application"] = _side(q["between"], applied)
-                text += {"before": f" That is before the application of {day(applied)}.", "after": f" That is after the application of {day(applied)}.", "around": f" The application of {day(applied)} lies between those two images, so this cannot say which came first."}[q["against_the_application"]]
-        else:
-            text += " There were too few clear images to narrow the dates down."
-        if q["other_seasons"]:
-            text += f" More went in {' and '.join(map(str, q['other_seasons']))}. Together that is {q['share_with_other_seasons']:.0%} of the site."
+        q, steps = out["loss"], out["loss"]["steps"]
+        text = f"A lasting {'loss of' if q['greenness_after'] < s['green_from'] else 'fall in'} green cover on {q['share_of_site']:.0%} of the site ({q['hectares']} hectares), first seen in the growing season of {q['first_season']}."
+        if len(steps) > 1:
+            each = [f"{v['share_of_site']:.0%} in {v['season']}" for v in steps]
+            text += f" It went in {len(steps)} steps: {_listed(each)}. The largest was in {q['largest_season']}."
+        dated = [v for v in steps if v["between"]]
+        if dated:
+            each = [f"{day(v['between'][0])} and {day(v['between'][1])}" + (f" for {v['season']}" if len(steps) > 1 else "") for v in dated]
+            text += f" The greenness fell most between the images of {'; of '.join(each)}."
+        if len(dated) < len(steps):
+            text += " There were too few clear images to narrow the dates down" + (f" for {_listed([v['season'] for v in steps if not v['between']])}." if len(steps) > 1 else ".")
+        for key, d, name in (("against_30_january_2020", LAW_DAY, "30 January 2020"), ("against_the_application", applied, applied and f"the application of {day(applied)}")):
+            if d:
+                for v in steps:
+                    v[key] = _side(v, d, s["margin_days"])
+                text += _timing(steps, key, name, s["margin_days"])
     elif a == "fall in the latest season only":
         r = out["seasons"][-1]
         text = f"{r['fell_share']:.0%} of the site was much less green in {r['season']} than in the seasons before. It takes another season to know whether that lasts."

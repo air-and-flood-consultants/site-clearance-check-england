@@ -76,7 +76,8 @@ def keep(name: str) -> dict:
     out["ll"] = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
     out["want"] = {"answer": o["answer"], "says": o["says"], "warnings": o["warnings"], "seasons": o.get("seasons"), "loss": o.get("loss") or {}, "pictures": [p["date"] for p in o.get("pictures", [])],
                    "pixels": o["site"].get("pixels")}
-    out["want"]["loss"].pop("against_30_january_2020", None)  # the page says this in words only
+    for v in out["want"]["loss"].get("steps", []):
+        v.pop("against_30_january_2020", None)  # the page says this in words only
     print(f"{name}: {len(out['reads'])} pieces of image, {o['answer']}", flush=True)
     return out
 

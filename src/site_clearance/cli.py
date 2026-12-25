@@ -17,7 +17,7 @@ def _pc(v):
 
 def show(r: dict) -> None:
     s = r["site"]
-    print(f"Site: {s['hectares']} hectares, {s['outline']}.")
+    print(f"Site: {s['hectares']} hectares, {s['outline']}. Checked on {day(r['checked'])}.")
     print(f"\n{r['says']}\n")
     for w in r["warnings"]:
         print(f"Note: {w}")
