@@ -17,6 +17,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 DROPS = list(range(10, 55, 5))
+CAPS = [45, 50, 55, 60, 65, 70, 75, 80]
 SHARES = [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5]
 QUIET = ["farmland", "meadow", "mown", "scrub", "wood"]
 CEILING = 0.02
@@ -63,20 +64,20 @@ def main():
     quiet, trees = d.kind.isin(QUIET), d.kind.eq("tree loss") & d.loss_last.le(2025)
     built = d.kind.eq("construction") & d.get("label", pd.Series("", d.index)).eq("loss")
     rows = []
-    for m in ("simple", "near", "midsummer", "peak", "peak_once", "peak3", "peak3_once", "wet", "series", "either"):
+    for m in ("simple", "near", "midsummer", "peak", "peak_once", "peak3", "peak3_once", "wet", "series", "either", "capped_mid", "capped"):
+        second = DROPS if m == "either" else CAPS if m.startswith("capped") else [None]
         for i, t in enumerate(DROPS):
-            for j in range(len(DROPS)) if m == "either" else [None]:
+            for j in range(len(second)) if second[0] else [None]:
                 for s in SHARES:
                     f = judge(d, m, i, s, j, only=[2025] if m in ("simple", "near") else None).map(bool)
-                    rows.append({"method": m, "drop": t, "wet": None if j is None else DROPS[j], "share": s, "false": f[quiet].mean(), "trees": f[trees].mean(), "built": f[built].mean() if built.any() else np.nan,
+                    rows.append({"method": m, "drop": t, "second": None if j is None else second[j], "share": s, "false": f[quiet].mean(), "trees": f[trees].mean(), "built": f[built].mean() if built.any() else np.nan,
                                  **{k: f[d.kind == k].mean() for k in QUIET}})
     r = pd.DataFrame(rows)
     r["found"] = r[["trees", "built"]].mean(axis=1)
     pd.set_option("display.width", 200)
     for m, g in r.groupby("method", sort=False):
-        for top in (0.01, CEILING, 0.05):
-            print(f"\n{m}, at most {top:.0%} false")
-            print(g[g["false"] <= top].sort_values(["found", "false", "drop", "share"], ascending=[False, True, True, True]).head(3).round(3).to_string(index=False))
+        print(f"\n{m}, at most {CEILING:.0%} false")
+        print(g[g["false"] <= CEILING].sort_values(["found", "false", "drop", "share"], ascending=[False, True, True, True]).head(4).round(3).to_string(index=False))
 
 
 if __name__ == "__main__":

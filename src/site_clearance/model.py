@@ -94,7 +94,7 @@ def _middle(v: np.ndarray, where: np.ndarray, least: float) -> float:
 def when(green: np.ndarray, dates, gone: np.ndarray, around: np.ndarray, year: int):
     """The two image dates between which the lost pixels stopped being green.
 
-    ``year`` is the first season without the green. Every image from July before it to that September is compared with the one
+    ``year`` is the first season without the green. Every image from April of the year before to that September is compared with the one
     nearest in the calendar a year or two before, both less the land around. One step is then fitted to the falls.
     Returns (last image with the green, first image without, number of images used), or None where there are too few.
     """
@@ -102,11 +102,11 @@ def when(green: np.ndarray, dates, gone: np.ndarray, around: np.ndarray, year: i
     v = np.array([_middle(g, gone, 0.6) - _middle(g, around, 0.3) for g in green])
     seen = ~np.isnan(v)
     use, fall = [], []
-    for i in np.flatnonzero(seen & (day >= np.datetime64(f"{year - 1}-07-01")) & (day <= np.datetime64(f"{year}-09-30"))):
+    for i in np.flatnonzero(seen & (day >= np.datetime64(f"{year - 1}-04-01")) & (day <= np.datetime64(f"{year}-09-30"))):
         past = []
         for back in (365, 730):
             gap = np.abs((day - (day[i] - np.timedelta64(back, "D"))).astype(int))
-            k = np.flatnonzero(seen & (gap <= 40) & (day < np.datetime64(f"{year - 1}-07-01")))
+            k = np.flatnonzero(seen & (gap <= 40) & (day < np.datetime64(f"{year - 1}-04-01")))
             if len(k):
                 past.append(v[k[np.argmin(gap[k])]])
         if past:

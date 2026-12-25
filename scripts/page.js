@@ -1,0 +1,109 @@
+// tool.py in the browser: the same steps, the same words
+const S=DATA.settings,FIRST=2018,$=i=>document.getElementById(i),pct=v=>v==null?'not known':Math.round(v*100)+'%';
+const day=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const both=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+function frame(polys,corner){const[x,y]=corner,p=polys.flat(2),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+const l=x+Math.floor((x0-x-320)/20)*20,r=x+Math.ceil((x1-x+320)/20)*20,t=y-Math.floor((y-y1-320)/20)*20,b=y-Math.ceil((y-y0+320)/20)*20;
+return{b:[Math.max(l,x),Math.max(b,y-109800),Math.min(r,x+109800),Math.min(t,y)],whole:x0>x&&x1<x+109800&&y1<y&&y0>y-109800}}
+const toGrid=(ll,epsg)=>ll.map(rings=>rings.map(r=>r.map(([a,b])=>utm(a,b,epsg))));
+function tileFor(found,ll){let best=null;const seen={};for(const i of found)seen[i.tile]=i;
+for(const v of Object.values(seen)){const polys=toGrid(ll,v.epsg),{b,whole}=frame(polys,v.corner),[x,y]=v.corner;
+const pieces=(Math.ceil((b[2]-x)/10240)-Math.floor((b[0]-x)/10240))*(Math.ceil((y-b[1])/10240)-Math.floor((y-b[3])/10240)),key=[whole?0:1,-(b[2]-b[0])*(b[3]-b[1]),pieces,v.tile];
+const less=(p,q)=>{for(let i=0;i<4;i++){if(p[i]<q[i])return true;if(p[i]>q[i])return false}return false};if(!best||less(key,best.key))best={key,v,polys,b}}return best}
+function maskOf(polys,b,w,h){const inside=new Uint8Array(w*h),around=new Uint8Array(w*h);let n=0;for(let i=0;i<h;i++)for(let j=0;j<w;j++){const x=b[0]+(j+.5)*10,y=b[3]-(i+.5)*10,k=i*w+j;
+if(insideOf(polys,x,y)){inside[k]=1;n++}else{const d=distanceTo(polys,x,y);if(d>=20&&d<=300)around[k]=1}}return{inside,around,n}}
+async function clearest(groups,b,m,w,h,look,step){return(await pool(groups,6,async g=>{let best=null;for(const v of[...g].sort((p,q)=>p.cloud-q.cloud||(p.date<q.date?-1:1)).slice(0,look)){const c=await clearView(v,b,w,h);let s=0;
+for(let i=0;i<c.length;i++)if(m.inside[i]&&c[i])s++;s/=m.n;if(s>=.8&&(!best||Math.round(s*10)>Math.round(best.s*10)))best={v,c,s};if(best&&Math.round(best.s*10)>=10)break}return best},step)).filter(Boolean)}
+async function stackOf(got,b,step){got.sort((p,q)=>p.v.date<q.v.date?-1:1);return{g:await pool(got,3,x=>greenness(x.v,b,x.c),step),d:got.map(x=>x.v.date)}}
+
+// the seasons and the verdict
+function judge(stack,dates,m,now){const last=+now.slice(5,7)>=10?+now.slice(0,4):+now.slice(0,4)-1,years=[];for(let y=FIRST;y<=last;y++)years.push(y);
+const peak=seasons(stack,dates,years),f=falls(peak,m.around,S.green_from),N=m.inside.length,rows=[];let best=null;
+years.forEach((y,i)=>{let known=0,green=0,next=0,once=0,last2=0;const gone=new Uint8Array(N);
+for(let p=0;p<N;p++){if(!m.inside[p])continue;if(!isNaN(peak[i][p])){known++;if(peak[i][p]>=S.green_from)green++}if(i+1<years.length&&!isNaN(peak[i+1][p]))next++;
+if(f[i]&&f[i].before[p]>=S.green_from&&f[i].fall[p]>=S.drop){once++;if(f[i].still&&f[i].still[p]>=S.drop*.5){last2++;gone[p]=1}}}
+const r={season:y,images:dates.filter(d=>+d.slice(0,4)===y).length,seen:known>=.8*m.n,green_share:known?round(green/known,3):null,fell_share:i>=2?round(once/m.n,3):null,lost_share:i>=2&&i+1<years.length&&next>=.8*m.n?round(last2/m.n,3):null};
+rows.push(r);if(r.lost_share!=null&&r.lost_share>=S.share&&last2>=S.least_lost&&(!best||r.lost_share>best.r.lost_share))best={r,gone,n:last2}});
+const out={seasons:rows,warnings:[]},unseen=rows.filter(r=>!r.seen).map(r=>r.season),st=rows.slice(0,2).map(r=>r.green_share).filter(v=>v!=null),top=Math.max(0,...st),end=rows[rows.length-1];
+if(best){out.answer='lasting loss';out.gone=best.gone;out.loss={season:best.r.season,share_of_site:best.r.lost_share,hectares:round(best.n/100,2),other_seasons:rows.filter(r=>r!==best.r&&(r.lost_share||0)>=S.share).map(r=>r.season)}}
+else if(end.fell_share!=null&&end.fell_share>=S.share)out.answer='fall in the latest season only';
+else if(unseen.length>1){out.answer='cannot tell';out.why=`In ${unseen.length} of ${rows.length} seasons there were too few clear views of the site (${unseen.join(', ')}).`}
+else if(!st.length||top<S.least_green){out.answer='cannot tell';out.why=`In 2018 and 2019 no more than ${pct(top)} of the site was green, so there was little to lose. Anything removed before 2018 cannot be seen.`}
+else out.answer='no lasting loss seen';
+if(unseen.length&&out.answer!=='cannot tell')out.warnings.push(`Too few clear views in ${unseen.join(', ')}. A change in that season could be missed or dated a year out.`);
+if(st.length&&top>=S.least_green&&top<.5&&out.answer==='no lasting loss seen')out.warnings.push(`Only ${pct(top)} of the site was green in 2018 or 2019. The answer is about that part.`);return out}
+
+const DAY=864e5,num=d=>Date.parse(d+'T00:00:00Z')/DAY,mean=v=>v.reduce((a,b)=>a+b,0)/v.length;
+function when(stack,dates,gone,around,year){const mid=(g,w,least)=>{const v=[];let n=0;for(let p=0;p<w.length;p++)if(w[p]){n++;if(g[p]!==NO)v.push(g[p])}return v.length>=Math.max(5,least*n)?median(v):NaN};
+const v=stack.map(g=>mid(g,gone,.6)-mid(g,around,.3)),t=dates.map(num),a=num(`${year-1}-07-01`),z=num(`${year}-09-30`),use=[],fall=[];
+v.forEach((q,i)=>{if(isNaN(q)||t[i]<a||t[i]>z)return;const past=[];for(const back of[365,730]){let k=-1,g0=1e9;v.forEach((r,j)=>{const g=Math.abs(t[j]-(t[i]-back));if(!isNaN(r)&&g<=40&&t[j]<a&&g<g0){g0=g;k=j}});if(k>=0)past.push(v[k])}if(past.length){use.push(i);fall.push(mean(past)-q)}});
+if(use.length<5)return null;let low=Infinity,at=0;for(let k=1;k<fall.length;k++){const p=fall.slice(0,k),q=fall.slice(k),b=mean(p),c=mean(q);if(c<=b)continue;const s=p.reduce((x,y)=>x+(y-b)**2,0)+q.reduce((x,y)=>x+(y-c)**2,0);if(s<low){low=s;at=k}}
+return at?[dates[use[at-1]],dates[use[at]],use.length]:null}
+
+const side=(b,d)=>b[1]<=d?'before':b[0]>=d?'after':'around';
+function words(o,applied){const a=o.answer;let t;if(a==='lasting loss'){const q=o.loss;t=`A lasting loss of green cover on ${pct(q.share_of_site)} of the site (${q.hectares} hectares), first seen in the growing season of ${q.season}.`;
+if(q.between){t+=` It fell between the images of ${day(q.between[0])} and ${day(q.between[1])}.`;const s=side(q.between,'2020-01-30');t+={before:' That is before 30 January 2020.',after:' That is after 30 January 2020.',around:' 30 January 2020 lies between those two images, so this cannot say which side of it the loss was.'}[s];
+if(applied){const s2=side(q.between,applied);t+={before:` That is before the application of ${day(applied)}.`,after:` That is after the application of ${day(applied)}.`,around:` The application of ${day(applied)} lies between those two images, so this cannot say which came first.`}[s2]}}
+else t+=' There were too few clear images to narrow the dates down.';if(q.other_seasons.length)t+=` Another part was lost in ${q.other_seasons.join(' and ')}.`}
+else if(a==='fall in the latest season only'){const r=o.seasons[o.seasons.length-1];t=`${pct(r.fell_share)} of the site was much less green in ${r.season} than in the seasons before. It takes another season to know whether that lasts.`}
+else if(a==='cannot tell')t='Cannot tell. '+o.why;
+else{const r=o.seasons.filter(v=>v.lost_share!=null);t=r.length?`No sudden lasting loss of green cover seen from ${r[0].season} to ${r[r.length-1].season}.`:'No sudden lasting loss of green cover seen.';t+=' Small losses, single trees and hedges can be missed.'}o.says=t;return o}
+
+const inEngland=(x,y)=>insideOf(DATA.england,x,y);
+function flat(ll){const k=Math.cos(ll[0][0][0][1]*Math.PI/180)*111320;return ll.map(rs=>rs.map(r=>r.map(([a,b])=>[a*k,b*111200])))}
+async function check(ll,applied,say){const now=new Date().toISOString().slice(0,10),size=areaOf(toGrid(ll,ll[0][0][0][0]<0?32630:32631))/1e4,site={hectares:round(size,2)};
+if(applied&&applied>now)throw new CannotAnswer('That application date is in the future.');if(applied&&+applied.slice(0,4)<2019)throw new CannotAnswer('The images start in 2018, so nothing can be said for an application before 2019.');
+const pts=ll.flat(2);if(!pts.some(p=>inEngland(p[0],p[1])))throw new CannotAnswer('That site is not in England. The rule on earlier clearance is in English planning law, and the method was only tested in England.');
+if(pts.filter(p=>inEngland(p[0],p[1])).length<pts.length/2)throw new CannotAnswer('Most of that site lies outside England. The method was only tested in England.');
+if(size>100)throw new CannotAnswer(`That outline is ${Math.round(size).toLocaleString('en-GB')} hectares. The tool takes up to 100. Check the outline, or split the site.`);
+if(size<S.least_hectares)return{site,warnings:[],answer:'cannot tell',says:`Cannot tell. The site is ${size.toFixed(2)} hectares, and under ${S.least_hectares} hectares the squares of 10 metres are too coarse.`};
+say('Looking for images');const r=ll[0][0],cx=mean(r.slice(1).map(p=>p[0])),cy=mean(r.slice(1).map(p=>p[1]));let found=await search(cx,cy,FIRST+'-04-01',now,80);if(!found.length)throw new CannotAnswer('The image search found nothing here.');
+const{v,polys,b}=tileFor(found,ll);found=found.filter(i=>i.tile===v.tile);const w=Math.round((b[2]-b[0])/10),h=Math.round((b[3]-b[1])/10),m=maskOf(polys,b,w,h);
+if(m.n<S.least_pixels)return{site,warnings:[],answer:'cannot tell',says:`Cannot tell. Only ${m.n} squares of 10 metres have their middle inside the site, and at least ${S.least_pixels} are needed. It is too small or too narrow.`};
+const groups={};for(const i of found)for(const[p,q]of PARTS)if(p<=i.date.slice(5)&&i.date.slice(5)<=q)(groups[i.date.slice(0,4)+p]=groups[i.date.slice(0,4)+p]||[]).push(i);
+const list=Object.keys(groups).sort().map(k=>groups[k]);let k=0;const step=(text,n)=>()=>say(`${text}: ${++k} of ${n}`);
+const got=await clearest(list,b,m,w,h,6,step('Looking for views without cloud',list.length));if(!got.length)return{site,warnings:[],answer:'cannot tell',says:'Cannot tell. There was no clear view of the site.'};
+k=0;const st=await stackOf(got,b,step('Reading images',got.length)),out=judge(st.g,st.d,m,now);out.site={...site,pixels:m.n};
+if(out.loss){const y=out.loss.season,mm={};for(const i of found)if(`${y-2}-06-01`<=i.date&&i.date<=`${y}-09-30`)(mm[i.date.slice(0,7)]=mm[i.date.slice(0,7)]||[]).push(i);const l2=Object.keys(mm).sort().map(q=>mm[q]);k=0;
+const more=await clearest(l2,b,m,w,h,4,step('Looking for the dates of the change',l2.length));k=0;const s2=await stackOf(more,b,step('Reading images around the change',more.length)),t=when(s2.g,s2.d,out.gone,m.around,y);out.loss.between=t?t.slice(0,2):null;if(t)out.loss.images_used=t[2]}
+delete out.gone;say('Reading two pictures');const y=out.loss&&out.loss.season,vis=got.map(g=>g.v).filter(q=>q.files.visual),first=vis.filter(q=>!y||+q.date.slice(0,4)<y),lasts=vis.filter(q=>!y||+q.date.slice(0,4)>=y);
+if(first.length&&lasts.length){const a=y?first[first.length-1]:first[0],mo=q=>+q.date.slice(5,7),c=y?lasts.filter(q=>q.date.slice(0,4)===lasts[0].date.slice(0,4)).reduce((p,q)=>Math.abs(mo(q)-mo(a))<Math.abs(mo(p)-mo(a))?q:p):lasts[lasts.length-1];
+out.pictures=await Promise.all([a,c].map(async q=>{const d=await read(q,'visual',b,10),e=document.createElement('canvas');e.width=w;e.height=h;const x=e.getContext('2d'),im=x.createImageData(w,h);for(let p=0;p<w*h;p++){for(let z=0;z<3;z++)im.data[p*4+z]=Math.min(255,d[z][p]*1.4);im.data[p*4+3]=255}x.putImageData(im,0,0);return{date:q.date,src:e.toDataURL(),b,polys}}))}
+return words(out,applied)}
+
+// ---------- the page ----------
+const esc=t=>String(t).replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;');let shape=null,layer=null,pins=[],busy=false,answer=null;
+const latlngs=ll=>ll.map(rs=>rs.map(r=>r.map(([a,b])=>[b,a])));
+function put(ll,fit=true){shape=ll;pins.forEach(p=>p.remove());pins=[];if(layer)layer.remove();layer=ll?L.polygon(latlngs(ll),{color:'#d6277f',weight:3,fillOpacity:.08}).addTo(map):null;if(ll&&fit)map.fitBounds(layer.getBounds(),{padding:[60,60],maxZoom:17,animate:false})}
+const status=t=>{$('status').textContent=t};
+function chart(o){const W=760,H=230,n=o.seasons.length,bw=(W-50)/n;let s='';o.seasons.forEach((r,i)=>{const x=46+i*bw,g=r.green_share||0,hit=o.loss&&(o.loss.season===r.season||o.loss.other_seasons.includes(r.season));s+=`<rect x="${x+6}" y="${20+160*(1-g)}" width="${bw-12}" height="${Math.max(1,160*g)}" fill="${hit?'#f47230':'#00865f'}"/><text x="${x+bw/2}" y="${14+160*(1-g)}" text-anchor="middle">${r.green_share==null?'no view':pct(g)}</text><text x="${x+bw/2}" y="198" text-anchor="middle">${r.season}</text>`+(hit?`<text x="${x+bw/2}" y="216" text-anchor="middle" font-weight="600">loss</text>`:'')});
+return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of the site that was green in each growing season"><line x1="46" x2="${W-4}" y1="180" y2="180" stroke="#999"/><text x="40" y="24" text-anchor="end">all</text><text x="40" y="184" text-anchor="end">none</text>${s}</svg>`}
+function figure(p){const w=(p.b[2]-p.b[0])/10,h=(p.b[3]-p.b[1])/10,d=p.polys.map(rs=>rs.map(r=>'M'+r.map(([x,y])=>`${((x-p.b[0])/10).toFixed(1)},${((p.b[3]-y)/10).toFixed(1)}`).join('L')+'Z').join('')).join('');
+return`<figure><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Satellite picture of ${day(p.date)}"><image href="${p.src}" width="${w}" height="${h}" style="image-rendering:pixelated"/><path d="${d}" fill="none" stroke="#ff3cc8" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><figcaption>${day(p.date)}</figcaption></figure>`}
+function show(o,about){answer=o;$('answer').innerHTML=`<p class="say">${esc(o.says)}</p>${about?`<p class="lede">${esc(about)}</p>`:''}${o.warnings.map(w=>`<p class="lede">Note: ${esc(w)}</p>`).join('')}`+(o.pictures?`<div class="two">${o.pictures.map(figure).join('')}</div>`:'')+(o.seasons?`<p class="lede" style="margin:14px 0 4px">Share of the site that was green at its greenest, April to September</p><div class="bars">${chart(o)}</div>
+<div class="wrap" style="margin-top:12px"><table><thead><tr><th>Season</th><th>Images</th><th>Green</th><th>Fell this season</th><th>Still gone a season later</th></tr></thead><tbody>${o.seasons.map((r,i)=>`<tr><td>${r.season}</td><td>${r.images}</td><td>${pct(r.green_share)}</td><td>${i<2?'first seasons':pct(r.fell_share)}</td><td>${i<2?'first seasons':i===o.seasons.length-1?'needs another season':pct(r.lost_share)}</td></tr>`).join('')}</tbody></table></div>`:'')+
+`<p class="lede" style="margin-top:14px"><b>How good is this?</b> ${esc(DATA.how_good)}</p><p class="lede">${esc(DATA.note)}</p><p class="lede">${esc(DATA.law)}</p><p><button id="print">Print this page as a note</button> <button id="save">Save the seasons as a spreadsheet</button></p>`;
+$('print').onclick=()=>print();$('save').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`,t='\ufeffseason,images_used,share_green,share_fell_this_season,share_still_gone_a_season_later,answer,caution\n'+(o.seasons||[{season:''}]).map(r=>[r.season,r.images,r.green_share,r.fell_share,r.lost_share,o.says,DATA.note].map(q).join()).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='green-cover.csv';a.click()}}
+async function go(){if(busy)return;if(!shape){status('Draw the site first, or open a file with its outline.');return}busy=true;$('go').disabled=true;$('example').value='';$('answer').innerHTML='';const t0=Date.now();
+try{const o=await check(shape,$('applied').value,status);show(o);status(`Done in ${Math.round((Date.now()-t0)/1000)} seconds.`)}catch(e){status(e instanceof CannotAnswer?e.message:'Something went wrong while reading the images. Try again, or use the command line tool.');if(!(e instanceof CannotAnswer))console.error(e)}busy=false;$('go').disabled=false}
+$('go').onclick=go;
+
+// drawing
+let drawing=false,pen=[];const redraw=()=>{if(layer)layer.remove();layer=L.polygon(pen,{color:'#d6277f',weight:3,fillOpacity:.08,interactive:false}).addTo(map)};
+function finish(){drawing=false;map.getContainer().style.cursor='';map.doubleClickZoom.enable();$('draw').textContent='Draw a site';if(pen.length>2){const r=pen.map(p=>[p.lng,p.lat]);r.push(r[0]);put([[r]],false);const a=areaOf(toGrid(shape,r[0][0]<0?32630:32631))/1e4;status(`Outline of ${a.toFixed(2)} hectares. Press "Check this site".`)}else{put(null);status('An outline needs at least three corners.')}}
+$('draw').onclick=()=>{if(drawing){finish();return}put(null);$('example').value='';$('answer').innerHTML='';pen=[];drawing=true;map.doubleClickZoom.disable();map.getContainer().style.cursor='crosshair';$('draw').textContent='Finish the outline';status('Tap the corners of the site one after another. Then press "Finish the outline".')};
+map.on('click',e=>{if(!drawing)return;pen.push(e.latlng);pins.push(L.circleMarker(e.latlng,{radius:4,color:'#d6277f',fillOpacity:1}).addTo(map));redraw()});
+
+// a file or a place
+function ringsOf(g){const t=g.type;if(t==='FeatureCollection')return g.features.flatMap(ringsOf);if(t==='Feature')return ringsOf(g.geometry);if(t==='GeometryCollection')return g.geometries.flatMap(ringsOf);if(t==='Polygon')return[g.coordinates];if(t==='MultiPolygon')return g.coordinates;return[]}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const t=await f.text();let ll;if(t.trim().startsWith('{'))ll=ringsOf(JSON.parse(t));else{const x=new DOMParser().parseFromString(t,'text/xml');ll=[...x.getElementsByTagNameNS('*','Polygon')].map(p=>[...p.getElementsByTagNameNS('*','coordinates')].map(c=>c.textContent.trim().split(/\s+/).map(q=>q.split(',').slice(0,2).map(Number))))}
+ll=ll.map(rs=>rs.map(r=>r.map(p=>p.slice(0,2).map(Number)))).filter(rs=>rs.length&&rs[0].length>3);if(!ll.length)throw new CannotAnswer('That file holds no closed outline.');
+if(ll.flat(2).some(p=>!(Math.abs(p[0])<=180&&Math.abs(p[1])<=90)))throw new CannotAnswer('That file is not in longitude and latitude. The command line tool reads British National Grid, this page does not.');$('example').value='';$('answer').innerHTML='';put(ll);status(`Read ${f.name}. Press "Check this site".`)}catch(q){status(q instanceof CannotAnswer?q.message:'That file could not be read. Save the outline as GeoJSON or KML and try again.')}e.target.value=''};
+$('find').onchange=async()=>{const q=$('find').value.trim(),m=q.match(/^(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)$/);if(!q)return;if(m){const a=+m[1],b=+m[2];if(a>=49&&a<=56&&b>=-7&&b<=2.5){map.setView([a,b],16);status('');return}status('Write latitude first, then longitude, such as 51.20, -0.10.');return}
+const c=q.toUpperCase().replace(/\s/g,'');if(!/^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$/.test(c)){status('Write a full postcode, or latitude and longitude.');return}
+try{const r=await fetch('https://api.postcodes.io/postcodes/'+c),d=await r.json();if(!r.ok||!d.result||d.result.longitude==null){status('That postcode is not known.');return}if(d.result.country!=='England'){status('That postcode is not in England.');return}map.setView([d.result.latitude,d.result.longitude],16);status('This is the middle of the postcode. Now draw the site.')}catch(e){status('The postcode service did not answer. Move the map by hand, or use latitude and longitude.')}};
+
+// examples worked out beforehand
+DATA.examples.forEach((x,i)=>$('example').add(new Option(x.name,x.name)));
+$('example').onchange=()=>{const x=DATA.examples.find(v=>v.name===$('example').value);if(!x||busy)return;if(drawing)finish();put(x.ll);$('applied').value='';show(x.answer,x.about);status('')};
+$('example').value=DATA.examples[0].name;$('example').onchange();

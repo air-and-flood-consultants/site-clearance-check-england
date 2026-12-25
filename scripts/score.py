@@ -20,6 +20,7 @@ from site_clearance import model as mo  # noqa: E402
 
 YEARS = list(range(2018, 2027))
 DROPS = list(range(10, 55, 5))
+CAPS = [45, 50, 55, 60, 65, 70, 75, 80]
 
 
 def share(m, inside):
@@ -88,6 +89,9 @@ def one(g, wet, dates, clear, inside, around):
         b3, f3, s3 = mo.falls(p3, around)
         r["peak3"] = {YEARS[i]: [share(mo.lost(b3[i], f3[i], s3[i], t)[1], inside) for t in DROPS] for i in range(2, 8)}
         r["peak3_once"] = {YEARS[i]: [share(mo.lost(b3[i], f3[i], s3[i], t)[0], inside) for t in DROPS] for i in range(2, 9)}
+        # the same, but the season's best has to be under a ceiling as well: a poor crop is still green, a cleared site is not
+        r["capped"] = {YEARS[i]: [[share(mo.lost(b3[i], f3[i], s3[i], t)[1] & (p3[i] < c), inside) for c in CAPS] for t in DROPS] for i in range(2, 8)}
+        r["capped_mid"] = {YEARS[i]: [[share(mo.lost(b1[i], f0[i], s0[i], t)[1] & (mid[i] < c), inside) for c in CAPS] for t in DROPS] for i in range(2, 8)}
         r["known3"] = [round(float(np.isfinite(p[inside]).mean()), 2) for p in p3]
         w = wet.repeat(2, 1).repeat(2, 2)[:, : g.shape[1], : g.shape[2]]
         wp = mo.seasons(w, dates, YEARS)
@@ -111,7 +115,7 @@ def main():
     squares = [s for s in json.loads((a.raw / "squares.json").read_text()) if s["part"] == a.part]
     for s in squares if a.half is None else squares[a.half:: 2]:
         path = a.raw / f"scores_{s['id']:02d}.json"
-        if (path.exists() and not a.again) or not (a.raw / f"green_{s['id']:02d}.npz").exists():
+        if (path.exists() and not a.again) or not (a.raw / f"trimmed_{s['id']:02d}").exists():
             continue
         z = np.load(a.raw / f"green_{s['id']:02d}.npz")
         g, wet, dates = z["green"], z["wet"], z["dates"].tolist()
