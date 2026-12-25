@@ -335,7 +335,7 @@ def _words(out: dict, applied, now):
             text += f" It went in {len(steps)} steps: {_listed(each)}. The largest was in {q['largest_season']}."
         dated = [v for v in steps if v["between"]]
         if dated:
-            each = [f"{day(v['between'][0])} and {day(v['between'][1])}" + (f" for {v['season']}" if len(steps) > 1 else "") for v in dated]
+            each = [f"{day(v['between'][0])} and {day(v['between'][1])}" + (f" for the loss of {v['season']}" if len(steps) > 1 else "") for v in dated]
             text += f" The greenness fell most between the images of {'; of '.join(each)}."
         if len(dated) < len(steps):
             text += " There were too few clear images to narrow the dates down" + (f" for {_listed([v['season'] for v in steps if not v['between']])}." if len(steps) > 1 else ".")

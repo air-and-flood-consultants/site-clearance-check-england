@@ -39,11 +39,15 @@ read=async(im,name,b,m)=>{const r=kept.reads[[im.id,name,...b,m].join('|')];if(!
 const a=bytesOf(r.data),v=r.type==='uint8'?a:new Uint16Array(a.buffer),n=v.length/r.bands;return Array.from({length:r.bands},(_,i)=>v.slice(i*n,(i+1)*n))};
 const plain=o=>{const q=o.loss||{};return{answer:o.answer,says:o.says,warnings:o.warnings,seasons:o.seasons,loss:{...q},pictures:(o.pictures||[]).map(p=>p.date),pixels:o.site.pixels}};
 const flatten=(o,p='')=>o&&typeof o==='object'?Object.keys(o).sort().flatMap(k=>flatten(o[k],p+'.'+k)):[p+'='+o];
-(async()=>{let t='<h2>The page beside the Python tool</h2>';for(const k of KEPT){kept=k;let words;try{const a=flatten(plain(await check(k.ll,'',()=>{}))),b=flatten(k.want),off=[...a.filter(v=>!b.includes(v)).map(v=>'page '+v),...b.filter(v=>!a.includes(v)).map(v=>'tool '+v)];
+(async()=>{let t='<h2>The page beside the Python tool</h2>';for(const k of KEPT){kept=k;let words;try{const a=flatten(plain(await check(k.ll,k.applied,()=>{}))),b=flatten(k.want),off=[...a.filter(v=>!b.includes(v)).map(v=>'page '+v),...b.filter(v=>!a.includes(v)).map(v=>'tool '+v)];
 words=off.length?'DIFFERENT: '+off.join('; '):`the same in all ${b.length} values. ${k.want.says}`}catch(e){words='FAILED: '+e.message}t+=`<p><b>${esc(k.name)}</b>: ${esc(words)}</p>`}
 try{t+=`<p>${esc(KEPT[0].name)}, ${esc(await live())}</p>`}catch(e){t+='<p>FAILED over the internet: '+esc(e.message)+'</p>'}
 const d=document.createElement('div');d.style='position:absolute;left:0;top:0;width:100%;min-height:100%;background:#fff;z-index:9999;padding:20px;font-size:14px';d.innerHTML=t;document.body.append(d);window.scrollTo(0,0)})();
 """
+
+
+APPLIED = "2024-06-01"
+"""A made-up application date, so that the words about before and after are compared too."""
 
 
 def keep(name: str) -> dict:
@@ -55,7 +59,7 @@ def keep(name: str) -> dict:
     sites = {f["properties"]["site"]: json.dumps(f["geometry"]) for f in json.loads((ROOT / "data/test_sites.geojson").read_text())["features"]}
     known = next((p for p in json.loads((ROOT / "scripts/examples.json").read_text()) if p["name"].startswith(name)), None)
     where, size = (sites[name], None) if name in sites else (known["site"], known.get("hectares"))
-    out = {"name": name, "found": [], "reads": {}}
+    out = {"name": name, "applied": APPLIED, "found": [], "reads": {}}
 
     # images.py with a memory
     def search(*a):
@@ -71,13 +75,14 @@ def keep(name: str) -> dict:
 
     source = SimpleNamespace(search=search, read=read, greenness=lambda im, b, clear: images.greenness(im, b, clear, reader=read),
                              clear_view=lambda im, b: np.isin(read(im, "scl", b, 20), images.CLEAR).repeat(2, 0).repeat(2, 1))
-    o = tool.check(where, size, source=source, pictures=True)
+    o = tool.check(where, size, APPLIED, source=source, pictures=True)
     g = mapping(outline.read(where, size)[0])
     out["ll"] = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
     out["want"] = {"answer": o["answer"], "says": o["says"], "warnings": o["warnings"], "seasons": o.get("seasons"), "loss": o.get("loss") or {}, "pictures": [p["date"] for p in o.get("pictures", [])],
                    "pixels": o["site"].get("pixels")}
     for v in out["want"]["loss"].get("steps", []):
-        v.pop("against_30_january_2020", None)  # the page says this in words only
+        for k in ("against_30_january_2020", "against_the_application"):  # the page says these in words only
+            v.pop(k, None)
     print(f"{name}: {len(out['reads'])} pieces of image, {o['answer']}", flush=True)
     return out
 

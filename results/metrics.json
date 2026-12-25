@@ -6,8 +6,71 @@
  },
  "settings": {
   "drop": 25,
-  "share": 0.25
+  "share": 0.25,
+  "step": 0.15,
+  "margin_days": 90
  },
+ "steps_tried": [
+  {
+   "level": 0.1,
+   "sites": 87,
+   "same_season": 65
+  },
+  {
+   "level": 0.15,
+   "sites": 87,
+   "same_season": 68
+  },
+  {
+   "level": 0.2,
+   "sites": 87,
+   "same_season": 68
+  }
+ ],
+ "margins_tried": [
+  {
+   "days": 0,
+   "asked": 174,
+   "right": 151,
+   "wrong": 18,
+   "cannot_say": 5
+  },
+  {
+   "days": 30,
+   "asked": 174,
+   "right": 138,
+   "wrong": 15,
+   "cannot_say": 21
+  },
+  {
+   "days": 60,
+   "asked": 174,
+   "right": 131,
+   "wrong": 14,
+   "cannot_say": 29
+  },
+  {
+   "days": 90,
+   "asked": 174,
+   "right": 121,
+   "wrong": 10,
+   "cannot_say": 43
+  },
+  {
+   "days": 120,
+   "asked": 174,
+   "right": 103,
+   "wrong": 10,
+   "cannot_say": 61
+  },
+  {
+   "days": 180,
+   "asked": 174,
+   "right": 83,
+   "wrong": 9,
+   "cannot_say": 82
+  }
+ ],
  "first_test": {
   "methods": {
    "simple": {
@@ -87,6 +150,46 @@
      "found": [
       0.259,
       0.453
+     ]
+    }
+   },
+   "two": {
+    "words": "greenest of three images in 2025 beside the greenest of 2018 or 2019, less the change on the land around",
+    "drop": 35,
+    "second": null,
+    "share": 0.3,
+    "false": {
+     "sites": 751,
+     "flagged": 9,
+     "share": 0.012
+    },
+    "trees": {
+     "sites": 63,
+     "flagged": 11,
+     "share": 0.1746
+    },
+    "construction": {
+     "sites": 61,
+     "flagged": 44,
+     "share": 0.7213
+    },
+    "found": 0.448,
+    "range": {
+     "quiet": [
+      0.005,
+      0.02
+     ],
+     "trees": [
+      0.07,
+      0.362
+     ],
+     "construction": [
+      0.574,
+      0.855
+     ],
+     "found": [
+      0.353,
+      0.566
      ]
     }
    },
@@ -851,6 +954,46 @@
      ]
     }
    },
+   "two": {
+    "words": "greenest of three images in 2025 beside the greenest of 2018 or 2019, less the change on the land around",
+    "drop": 40,
+    "second": null,
+    "share": 0.25,
+    "false": {
+     "sites": 766,
+     "flagged": 8,
+     "share": 0.0104
+    },
+    "trees": {
+     "sites": 114,
+     "flagged": 3,
+     "share": 0.0263
+    },
+    "construction": {
+     "sites": 43,
+     "flagged": 35,
+     "share": 0.814
+    },
+    "found": 0.4201,
+    "range": {
+     "quiet": [
+      0.004,
+      0.018
+     ],
+     "trees": [
+      0.0,
+      0.054
+     ],
+     "construction": [
+      0.656,
+      0.923
+     ],
+     "found": [
+      0.342,
+      0.473
+     ]
+    }
+   },
    "midsummer": {
     "words": "all our rules, but one midsummer image a year",
     "drop": 45,
@@ -1261,22 +1404,32 @@
     }
    },
    "dry_2022": {
-    "simple": {
-     "sites": 766,
-     "flagged": 7,
-     "share": 0.0091
-    },
-    "near": {
-     "sites": 766,
-     "flagged": 7,
-     "share": 0.0091
-    },
     "midsummer": {
      "sites": 766,
      "flagged": 1,
      "share": 0.0013
     },
     "peak3": {
+     "sites": 766,
+     "flagged": 1,
+     "share": 0.0013
+    },
+    "either3": {
+     "sites": 766,
+     "flagged": 1,
+     "share": 0.0013
+    },
+    "peak": {
+     "sites": 766,
+     "flagged": 1,
+     "share": 0.0013
+    },
+    "series": {
+     "sites": 766,
+     "flagged": 1,
+     "share": 0.0013
+    },
+    "either": {
      "sites": 766,
      "flagged": 1,
      "share": 0.0013
@@ -1286,38 +1439,18 @@
      "flagged": 2,
      "share": 0.0026
     },
-    "either3": {
+    "simple": {
      "sites": 766,
-     "flagged": 1,
-     "share": 0.0013
+     "flagged": 7,
+     "share": 0.0091
     },
-    "peak": {
+    "near": {
      "sites": 766,
-     "flagged": 1,
-     "share": 0.0013
-    },
-    "series": {
-     "sites": 766,
-     "flagged": 1,
-     "share": 0.0013
-    },
-    "either": {
-     "sites": 766,
-     "flagged": 1,
-     "share": 0.0013
+     "flagged": 7,
+     "share": 0.0091
     }
    },
    "dry_2022_grass": {
-    "simple": {
-     "sites": 324,
-     "flagged": 1,
-     "share": 0.0031
-    },
-    "near": {
-     "sites": 324,
-     "flagged": 0,
-     "share": 0.0
-    },
     "midsummer": {
      "sites": 324,
      "flagged": 1,
@@ -1328,11 +1461,6 @@
      "flagged": 1,
      "share": 0.0031
     },
-    "tool": {
-     "sites": 324,
-     "flagged": 1,
-     "share": 0.0031
-    },
     "either3": {
      "sites": 324,
      "flagged": 1,
@@ -1352,6 +1480,21 @@
      "sites": 324,
      "flagged": 1,
      "share": 0.0031
+    },
+    "tool": {
+     "sites": 324,
+     "flagged": 1,
+     "share": 0.0031
+    },
+    "simple": {
+     "sites": 324,
+     "flagged": 1,
+     "share": 0.0031
+    },
+    "near": {
+     "sites": 324,
+     "flagged": 0,
+     "share": 0.0
     }
    },
    "came_back": {
@@ -1384,8 +1527,8 @@
     },
     "construction": {
      "sites": 43,
-     "flagged": 5,
-     "share": 0.1163
+     "flagged": 6,
+     "share": 0.1395
     }
    },
    "dropped": {
@@ -1405,14 +1548,28 @@
      "share": 0.0698
     }
    },
-   "season_construction": {
+   "first_season_construction": {
     "found": 35,
-    "same": 31,
-    "one_later": 2,
+    "same": 32,
+    "one_later": 1,
     "one_earlier": 2,
     "further": 0
    },
-   "season_trees": {
+   "largest_season_construction": {
+    "found": 35,
+    "same": 30,
+    "one_later": 3,
+    "one_earlier": 2,
+    "further": 0
+   },
+   "first_season_trees": {
+    "found": 25,
+    "same": 23,
+    "one_later": 1,
+    "one_earlier": 1,
+    "further": 0
+   },
+   "largest_season_trees": {
     "found": 25,
     "same": 23,
     "one_later": 1,
@@ -1421,10 +1578,70 @@
    },
    "dates": {
     "found": 35,
-    "dated": 35,
-    "fit_the_pictures": 32,
-    "days_between_median": 45,
-    "days_between_longest": 125
+    "sites_in_steps": 5,
+    "first": {
+     "dated": 35,
+     "fit_the_pictures": 33,
+     "days_between_median": 45,
+     "days_between_longest": 125
+    },
+    "largest": {
+     "dated": 35,
+     "fit_the_pictures": 31,
+     "days_between_median": 45,
+     "days_between_longest": 125
+    },
+    "before_or_after": {
+     "margin_days": 90,
+     "asked": 70,
+     "right": 47,
+     "wrong": 2,
+     "cannot_say": 21
+    },
+    "every_margin": [
+     {
+      "days": 0,
+      "asked": 70,
+      "right": 66,
+      "wrong": 2,
+      "cannot_say": 2
+     },
+     {
+      "days": 30,
+      "asked": 70,
+      "right": 59,
+      "wrong": 2,
+      "cannot_say": 9
+     },
+     {
+      "days": 60,
+      "asked": 70,
+      "right": 50,
+      "wrong": 2,
+      "cannot_say": 18
+     },
+     {
+      "days": 90,
+      "asked": 70,
+      "right": 47,
+      "wrong": 2,
+      "cannot_say": 21
+     },
+     {
+      "days": 120,
+      "asked": 70,
+      "right": 41,
+      "wrong": 1,
+      "cannot_say": 28
+     },
+     {
+      "days": 180,
+      "asked": 70,
+      "right": 30,
+      "wrong": 1,
+      "cannot_say": 39
+     }
+    ]
    },
    "still_green": {
     "quiet": {
@@ -1441,9 +1658,9 @@
     }
    },
    "share_error": {
-    "median_size": 0.2,
-    "median": -0.152,
-    "within_0.2": 18,
+    "median_size": 0.173,
+    "median": -0.151,
+    "within_0.2": 20,
     "sites": 35
    },
    "left_out": {
@@ -1791,6 +2008,88 @@
     "10": 0.897,
     "20": 0.951
    }
+  },
+  "one_look": {
+   "first_version": {
+    "drop": 25,
+    "share": 0.2,
+    "false": {
+     "sites": 766,
+     "flagged": 14,
+     "share": 0.0183
+    },
+    "trees": {
+     "sites": 114,
+     "flagged": 39,
+     "share": 0.3421
+    },
+    "construction": {
+     "sites": 43,
+     "flagged": 39,
+     "share": 0.907
+    },
+    "found": 0.6245
+   },
+   "same_setting": {
+    "drop": 25,
+    "share": 0.25,
+    "false": {
+     "sites": 766,
+     "flagged": 12,
+     "share": 0.0157
+    },
+    "trees": {
+     "sites": 114,
+     "flagged": 34,
+     "share": 0.2982
+    },
+    "construction": {
+     "sites": 43,
+     "flagged": 38,
+     "share": 0.8837
+    },
+    "found": 0.591
+   },
+   "as_quiet_most_trees": {
+    "drop": 30,
+    "share": 0.25,
+    "false": {
+     "sites": 766,
+     "flagged": 8,
+     "share": 0.0104
+    },
+    "trees": {
+     "sites": 114,
+     "flagged": 22,
+     "share": 0.193
+    },
+    "construction": {
+     "sites": 43,
+     "flagged": 35,
+     "share": 0.814
+    },
+    "found": 0.5035
+   },
+   "as_quiet_most_building": {
+    "drop": 35,
+    "share": 0.15,
+    "false": {
+     "sites": 766,
+     "flagged": 8,
+     "share": 0.0104
+    },
+    "trees": {
+     "sites": 114,
+     "flagged": 19,
+     "share": 0.1667
+    },
+    "construction": {
+     "sites": 43,
+     "flagged": 37,
+     "share": 0.8605
+    },
+    "found": 0.5136
+   }
   }
  },
  "live": {
@@ -1802,7 +2101,7 @@
   "loss_same_dates": 13,
   "quiet_sites": 24,
   "quiet_same_answer": 24,
-  "seconds_median": 79,
+  "seconds_median": 80,
   "loss_share_compared": 13,
   "loss_share_same": 12,
   "loss_share_gap_most": 0.9

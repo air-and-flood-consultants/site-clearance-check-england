@@ -176,9 +176,9 @@ def detail(raw, whole, methods, least, days, step):
     # the season and the dates
     for name, want in (("construction", b.season), ("trees", b.loss_year)):
         m = g[name] & called
-        for step, pick in (("first", lambda x: steps_of(x, step)[0]["season"]), ("largest", lambda x: x["largest"])):
+        for which, pick in (("first",lambda x: steps_of(x, step)[0]["season"]), ("largest", lambda x: x["largest"])):
             d = b.tool[m].map(pick).astype(int) - want[m].astype(int)
-            t[f"{step}_season_{name}"] = {"found": int(m.sum()), "same": int((d == 0).sum()), "one_later": int((d == 1).sum()), "one_earlier": int((d == -1).sum()), "further": int((d.abs() > 1).sum())}
+            t[f"{which}_season_{name}"] = {"found": int(m.sum()), "same": int((d == 0).sum()), "one_later": int((d == 1).sum()), "one_earlier": int((d == -1).sum()), "further": int((d.abs() > 1).sum())}
     t["dates"] = dates(raw, cleared(b), days, step)
     # still fairly green afterwards: the tool says "fall in" and not "loss of"
     after = pd.Series([(x["after"] or 0) >= 50 for x in b.tool], b.index)

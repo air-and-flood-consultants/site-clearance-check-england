@@ -61,7 +61,7 @@ return{before:` So ${it} looks to be before ${name}.`,after:` So ${it} looks to 
 const k=s.map(v=>v==='before'||v==='after'?v:''),parts=[...new Set(k)].map(q=>{const y=listed(steps.filter((v,i)=>k[i]===q).map(v=>v.season));return q?`the loss of ${y} looks to be ${q} it`:`for the loss of ${y} this cannot say`});return` Set against ${name}: ${parts.join('; ')}.`}
 function words(o,applied){const a=o.answer;let t;if(a==='lasting loss'){const q=o.loss,s=q.steps,many=s.length>1,dated=s.filter(v=>v.between);t=`A lasting ${q.greenness_after<S.green_from?'loss of':'fall in'} green cover on ${pct(q.share_of_site)} of the site (${q.hectares} hectares), first seen in the growing season of ${q.first_season}.`;
 if(many)t+=` It went in ${s.length} steps: ${listed(s.map(v=>`${pct(v.share_of_site)} in ${v.season}`))}. The largest was in ${q.largest_season}.`;
-if(dated.length)t+=` The greenness fell most between the images of ${dated.map(v=>`${day(v.between[0])} and ${day(v.between[1])}`+(many?` for ${v.season}`:'')).join('; of ')}.`;
+if(dated.length)t+=` The greenness fell most between the images of ${dated.map(v=>`${day(v.between[0])} and ${day(v.between[1])}`+(many?` for the loss of ${v.season}`:'')).join('; of ')}.`;
 if(dated.length<s.length)t+=' There were too few clear images to narrow the dates down'+(many?` for ${listed(s.filter(v=>!v.between).map(v=>v.season))}.`:'.');
 t+=timing(s,LAWDAY,'30 January 2020');if(applied)t+=timing(s,applied,`the application of ${day(applied)}`)}
 else if(a==='fall in the latest season only'){const r=o.seasons[o.seasons.length-1];t=`${pct(r.fell_share)} of the site was much less green in ${r.season} than in the seasons before. It takes another season to know whether that lasts.`}
