@@ -98,6 +98,10 @@ def one(g, wet, dates, clear, inside, around):
         wb, wf, ws = mo.falls(wp, around, 0)
         r["wet"] = {YEARS[i]: [share((b[i] >= 50) & (wf[i] >= t) & (ws[i] >= t / 2), inside) for t in DROPS] for i in range(2, 8)}
         r["either"] = {YEARS[i]: [[share((b[i] >= 50) & (((f[i] >= t) & (s[i] >= t / 2)) | ((wf[i] >= u) & (ws[i] >= u / 2))), inside) for u in DROPS] for t in DROPS] for i in range(2, 8)}
+        # greenness and moisture from the same three images a year
+        wp3 = mo.seasons(w[k], [dates[i] for i in k], YEARS)
+        _, wf3, ws3 = mo.falls(wp3, around, 0)
+        r["either3"] = {YEARS[i]: [[share((b3[i] >= 50) & (((f3[i] >= t) & (s3[i] >= t / 2)) | ((wf3[i] >= u) & (ws3[i] >= u / 2))), inside) for u in DROPS] for t in DROPS] for i in range(2, 8)}
         f1, f2 = whole_series(g, dates, around)
         r["series"] = {y: [share(((f1[k: k + 12] >= t) & (f2[k: k + 12] >= t / 2) & (b[2 + k // 12] >= 50)).any(0), inside) for t in DROPS] for y, k in zip(range(2020, 2026), range(0, 72, 12))}
     return r

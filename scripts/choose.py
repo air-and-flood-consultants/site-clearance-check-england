@@ -64,8 +64,8 @@ def main():
     quiet, trees = d.kind.isin(QUIET), d.kind.eq("tree loss") & d.loss_last.le(2025)
     built = d.kind.eq("construction") & d.get("label", pd.Series("", d.index)).eq("loss")
     rows = []
-    for m in ("simple", "near", "midsummer", "peak", "peak_once", "peak3", "peak3_once", "wet", "series", "either", "capped_mid", "capped"):
-        second = DROPS if m == "either" else CAPS if m.startswith("capped") else [None]
+    for m in ("simple", "near", "midsummer", "peak", "peak_once", "peak3", "peak3_once", "wet", "series", "either", "either3", "capped"):
+        second = DROPS if m.startswith("either") else CAPS if m.startswith("capped") else [None]
         for i, t in enumerate(DROPS):
             for j in range(len(second)) if second[0] else [None]:
                 for s in SHARES:
@@ -75,9 +75,10 @@ def main():
     r = pd.DataFrame(rows)
     r["found"] = r[["trees", "built"]].mean(axis=1)
     pd.set_option("display.width", 200)
-    for m, g in r.groupby("method", sort=False):
-        print(f"\n{m}, at most {CEILING:.0%} false")
-        print(g[g["false"] <= CEILING].sort_values(["found", "false", "drop", "share"], ascending=[False, True, True, True]).head(4).round(3).to_string(index=False))
+    for top in (CEILING, CEILING / 2):
+        print(f"\nBest setting of each method with at most {top:.0%} false")
+        ok = r[r["false"] <= top].sort_values(["found", "false", "drop", "share"], ascending=[False, True, True, True])
+        print(ok.groupby("method", sort=False).head(2).round(3).to_string(index=False))
 
 
 if __name__ == "__main__":
