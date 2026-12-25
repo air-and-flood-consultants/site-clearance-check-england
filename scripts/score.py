@@ -113,7 +113,7 @@ def one(g, wet, dates, clear, inside, around):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", type=Path, required=True)
-    ap.add_argument("--part", choices=["choose", "test"], default="choose")
+    ap.add_argument("--part", choices=["choose", "test", "fresh"], default="choose")
     ap.add_argument("--share", default="0/1", help="1/2 does every second square from the second, so that two programs can split the work")
     a = ap.parse_args()
     warnings.filterwarnings("ignore", "Mean of empty slice|All-NaN")

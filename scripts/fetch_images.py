@@ -125,7 +125,7 @@ def trim(raw: Path, s: dict):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", type=Path, required=True)
-    ap.add_argument("--part", choices=["choose", "test"])
+    ap.add_argument("--part", choices=["choose", "test", "fresh"])
     ap.add_argument("--only", type=int)
     ap.add_argument("--trim", action="store_true")
     ap.add_argument("--back", action="store_true", help="work from the last square, so that two programs can share the work")

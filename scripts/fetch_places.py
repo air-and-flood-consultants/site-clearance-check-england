@@ -1,4 +1,4 @@
-"""Draw the 40 test squares, then download what says where the test sites are: council outlines, tree loss, OpenStreetMap areas.
+"""Draw the test squares (40, and 24 more later), then download what says where the test sites are: council outlines, tree loss, OpenStreetMap areas.
 
     python scripts/fetch_places.py --raw <folder>
 
@@ -27,6 +27,8 @@ STAC = "https://earth-search.aws.element84.com/v1/search"
 LOSS = "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_lossyear_60N_{}.tif"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 SEED, SQUARES, FOR_CHOOSING, SIDE = 2020, 40, 16, 10240
+FRESH_SEED, FRESH = 2026, 24
+"""A second draw, made after the first test had led to a change in the tool. Its councils and squares are all new."""
 TAGS = {"landuse": ("construction", "farmland", "meadow", "grass", "recreation_ground", "village_green", "cemetery", "forest"),
         "natural": ("scrub", "heath", "grassland", "wood"), "leisure": ("pitch", "golf_course", "park")}
 WANT = "[out:json][timeout:90][bbox:{b}];(" + "".join(f'way["{k}"="{v}"];' for k, vs in TAGS.items() for v in vs) + ");out geom;"
@@ -63,11 +65,14 @@ def square_at(lon: float, lat: float):
     return {"tile": f["properties"]["grid:code"][5:], "epsg": epsg, "col": col, "row": row, "bounds": [left, top - SIDE, left + SIDE, top]}
 
 
-def draw(councils: gpd.GeoDataFrame) -> list[dict]:
-    rng = np.random.default_rng(SEED)
-    land, out = councils.union_all(), []
+def draw(councils: gpd.GeoDataFrame, seed: int, count: int, taken=()) -> list[dict]:
+    """``count`` squares in councils that have none yet, at least 16 km from each other and from those ``taken``."""
+    rng = np.random.default_rng(seed)
+    land, out = councils.union_all(), list(taken)
     for i in rng.permutation(len(councils)):
         c = councils.iloc[i]
+        if c.CTYUA24NM in {o["council"] for o in taken}:
+            continue
         for _ in range(8):
             x0, y0, x1, y1 = c.geometry.bounds
             while True:
@@ -84,8 +89,12 @@ def draw(councils: gpd.GeoDataFrame) -> list[dict]:
                 out.append({**s, "council": c.CTYUA24NM, "centre": [round(shape.centroid.x), round(shape.centroid.y)]})
                 print(len(out), out[-1]["council"], s["tile"], s["col"], s["row"], flush=True)
                 break
-        if len(out) == SQUARES:
+        if len(out) == len(taken) + count:
             break
+    if taken:
+        for i, s in enumerate(out[len(taken):], len(taken)):
+            s["id"], s["part"] = i, "fresh"
+        return out
     half = set(rng.permutation(len(out))[:FOR_CHOOSING].tolist())
     for i, s in enumerate(out):
         s["id"], s["part"] = i, "choose" if i in half else "test"
@@ -136,8 +145,11 @@ def main():
     raw.mkdir(parents=True, exist_ok=True)
     councils, where = outlines(raw), raw / "squares.json"
     if not where.exists():
-        where.write_text(json.dumps(draw(councils), indent=1))
+        where.write_text(json.dumps(draw(councils, SEED, SQUARES), indent=1))
     squares = json.loads(where.read_text())
+    if len(squares) == SQUARES:
+        squares = draw(councils, FRESH_SEED, FRESH, squares)
+        where.write_text(json.dumps(squares, indent=1))
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda s: tree_loss(raw, s), squares))
     print("tree loss done", flush=True)

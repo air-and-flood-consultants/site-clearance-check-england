@@ -111,7 +111,11 @@ def main():
     d = gpd.GeoDataFrame(out, crs=4326)
     print(pd.crosstab(d.kind, d.part))
     print(d.groupby("kind").hectares.describe().round(2))
-    d.drop(columns=["wkt"]).to_file(ROOT / "data/test_sites.geojson", COORDINATE_PRECISION=6)
+    path = ROOT / "data/test_sites.geojson"
+    old = {f["properties"]["site"]: f for f in json.loads(path.read_text())["features"]} if path.exists() else {}
+    d.drop(columns=["wkt"]).to_file(path, COORDINATE_PRECISION=6)
+    new = {f["properties"]["site"]: f for f in json.loads(path.read_text())["features"]}
+    print(len(new), "sites,", len(old), "before, of those changed or gone:", sum(new.get(k) != f for k, f in old.items()))
     land = gpd.read_file(raw / "councils.gpkg").union_all().simplify(50)
     land = MultiPolygon([p for p in land.geoms if p.area > 20000])
     gpd.GeoDataFrame({"name": ["England"]}, geometry=[land], crs=27700).to_crs(4326).to_file(ROOT / "data/england.geojson", COORDINATE_PRECISION=4)

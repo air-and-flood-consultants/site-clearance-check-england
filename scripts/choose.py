@@ -93,6 +93,8 @@ def main():
     print({k: int(v.sum()) for k, v in groups(d).items()})
     for m in ("simple", "near", "midsummer", "peak3", "stored3", "either3", "peak", "series", "either"):
         print(m, *settle(d, m))
+    said = d.said.eq("lasting loss")
+    print("the tool, with its second look", {k: f"{int((said & v).sum())} of {int(v.sum())}" for k, v in groups(d).items()})
 
 
 if __name__ == "__main__":

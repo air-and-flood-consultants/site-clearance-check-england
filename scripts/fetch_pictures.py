@@ -23,7 +23,7 @@ from site_clearance import images as im  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", type=Path, required=True)
-    ap.add_argument("--part", choices=["choose", "test"])
+    ap.add_argument("--part", choices=["choose", "test", "fresh"])
     a = ap.parse_args()
     (a.raw / "pictures").mkdir(exist_ok=True)
     jobs = []

@@ -160,17 +160,16 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
             return {**base, "answer": "cannot tell", "says": "Cannot tell. There was no clear view of the site.", "warnings": warnings}
         green, dates = _stack(got)
         out = _judge(green, dates, inside, around, now, s)
+        more = []
+        if out.get("loss"):
+            tell("Taking a second look, month by month")
+            out, more = _second_look(out, got, found, bounds, inside, around, now, s, pool, source)
         out["site"] = {**base["site"], "pixels": pixels}
         if size < s["small_hectares"]:
             out["warnings"].append(f"This is a small site, only {pixels} squares of 10 metres. The edges are blurred, so the share and the dates are rough.")
         if out.get("loss"):
             y, gone = out["loss"]["season"], out.pop("gone")
-            months = defaultdict(list)
-            for i in found:
-                if f"{y - 2}-06-01" <= i["date"] <= f"{y}-09-30":
-                    months[i["date"][:7]].append(i)
-            tell("Looking for the dates of the change")
-            more = _clearest([months[m] for m in sorted(months)], bounds, inside, pool, source, 4)
+            more = [g for g in more if _near(g[0]["date"], y)]
             out["loss"]["between"] = None
             step = model.when(*_stack(more), gone, around, y) if more else None
             if step:
@@ -189,8 +188,34 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
     return {**out, "warnings": warnings + out["warnings"], "law": LAW, "note": NOTE, "how_good": base["how_good"]}
 
 
-def _judge(green, dates, inside, around, now, s) -> dict:
-    """The seasons and the verdict, before any words."""
+def _near(day: str, season: int) -> bool:
+    """Whether an image helps to date a loss first seen in this season."""
+    return f"{season - 2}-06-01" <= day <= f"{season}-09-30"
+
+
+def _second_look(first, got, found, bounds, inside, around, now, s, pool, source):
+    """Three images a year can miss the weeks in which a crop is green. So a suspected loss is judged again with one image for every month.
+
+    Only the seasons suspected at first can be called a loss. Returns the new verdict and the monthly images.
+    """
+    seasons = [r["season"] for r in first["seasons"] if (r["lost_share"] or 0) >= s["share"]]
+    years = {y + d for y in seasons for d in (-2, -1, 0, 1)}
+    months = defaultdict(list)
+    for i in found:
+        if any(_near(i["date"], y) for y in seasons) or (int(i["date"][:4]) in years and "04" <= i["date"][5:7] <= "09"):
+            months[i["date"][:7]].append(i)
+    more = _clearest([months[m] for m in sorted(months)], bounds, inside, pool, source, 4)
+    dates = {g[0]["date"] for g in got}
+    every = sorted(got + [g for g in more if g[0]["date"] not in dates], key=lambda g: g[0]["date"])
+    out = _judge(*_stack(every), inside, around, now, s, first["seasons"], seasons)
+    gone = [r["season"] for r in out["seasons"] if r["season"] in seasons and not (r["lost_share"] or 0) >= s["share"]]
+    if gone:
+        out["warnings"].append(f"For {' and '.join(map(str, gone))} three images a year suggested a loss, and a second look with an image for every month did not bear it out. So it is not called one. This is common on farmland.")
+    return out, more
+
+
+def _judge(green, dates, inside, around, now, s, first=None, only=None) -> dict:
+    """The seasons and the verdict, before any words. On the second look only the seasons in ``only`` are judged again; the others keep their ``first`` figures."""
     last = now.year if now.month >= 10 else now.year - 1
     years = list(range(FIRST, last + 1))
     peak = model.seasons(green, dates, years)
@@ -203,6 +228,9 @@ def _judge(green, dates, inside, around, now, s) -> dict:
         row = {"season": y, "images": sum(d[:4] == str(y) for d in dates), "seen": bool(known.sum() >= 0.8 * n),
                "green_share": round(float((peak[i][known] >= s["green_from"]).mean()), 3) if known.any() else None,
                "fell_share": round(float((once & inside).sum() / n), 3) if i >= 2 else None, "lost_share": round(float((lasting & inside).sum() / n), 3) if i >= 2 and checked else None}
+        if only is not None and y not in only:
+            rows.append(first[i])
+            continue
         rows.append(row)
         if row["lost_share"] is not None and row["lost_share"] >= s["share"]:
             together |= lasting & inside

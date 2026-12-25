@@ -2,6 +2,7 @@
 
 import csv
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -18,16 +19,17 @@ class Sky:
 
     def __init__(self, site=lambda d: 80, land=lambda d: 80, where=SURREY, hectares=2.0, part=1.0, veiled=(), hidden=(), files=("red",)):
         self.site, self.land, self.part, self.veiled, self.hidden, self.files = site, land, part, veiled, hidden, files
-        self.shape, self.kept = outline.move(outline.read(where, hectares)[0], 4326, 32630), {}
+        self.shape, self.kept, self.lock = outline.move(outline.read(where, hectares)[0], 4326, 32630), {}, threading.Lock()
 
     def search(self, lon, lat, start, end, cloud):
         days = [f"{y}-{m:02d}-{d}" for y in range(2018, 2027) for m in range(1, 13) for d in (10, 25)]
         return [{"id": d, "date": d, "cloud": 5.0, "tile": "30UXB", "epsg": 32630, "baseline": "05.00", "shift": 0, "corner": [600000, 5700000], "files": dict.fromkeys(self.files, "")} for d in days if start <= d <= end]
 
     def _inside(self, b):
-        if tuple(b) not in self.kept:
-            self.kept[tuple(b)] = self._mask(b)
-        return self.kept[tuple(b)]
+        with self.lock:  # the tool reads images in several threads
+            if tuple(b) not in self.kept:
+                self.kept[tuple(b)] = self._mask(b)
+            return self.kept[tuple(b)]
 
     def _mask(self, b):
         inside, _ = model.masks((round((b[3] - b[1]) / 10), round((b[2] - b[0]) / 10)), b[0], b[3], self.shape)
@@ -87,6 +89,14 @@ def test_what_is_not_a_loss():
 def test_a_fall_that_came_back_is_a_note_and_not_a_loss():
     r = ask(Sky(lambda d: 20 if d[:4] == "2022" else 80))
     assert r["answer"] == "no lasting loss seen" and any("In 2022 much of the site was less green, and it had come back" in w for w in r["warnings"])
+
+
+def test_a_second_look_finds_the_weeks_in_which_a_crop_was_green():
+    def crop(d):  # from 2022 on, green in May and at no other time: the one image of the spring part is from April
+        return 80 if d < "2022-01-01" or d[5:7] == "05" else 20
+
+    r = ask(Sky(crop))
+    assert r["answer"] == "no lasting loss seen" and any("For 2022 three images a year suggested a loss" in w for w in r["warnings"])
 
 
 def test_the_latest_season_needs_another():

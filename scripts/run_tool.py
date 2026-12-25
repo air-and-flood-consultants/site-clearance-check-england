@@ -94,6 +94,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", type=Path, required=True)
     ap.add_argument("--share", default="0/1")
+    ap.add_argument("--part", choices=["choose", "test", "fresh"])
+    ap.add_argument("--flagged", action="store_true", help="run only the sites called a loss again, after a change to the second look")
     ap.add_argument("--sites", help="run only these again, such as 01-35,06-34")
     a = ap.parse_args()
     warnings.filterwarnings("ignore", "Mean of empty slice|All-NaN")
@@ -103,15 +105,21 @@ def main():
         sites[f["properties"]["square"]].append((f["properties"]["site"], json.dumps(f["geometry"])))
     judge, mine = tool._judge, threading.local()
 
-    def spy(green, dates, inside, around, now, s):
-        out = judge(green, dates, inside, around, now, s)
-        mine.grid = every_setting(green, dates, inside, around, [r["season"] for r in out["seasons"]])
+    def spy(green, dates, inside, around, now, s, *second):
+        out = judge(green, dates, inside, around, now, s, *second)
+        if mine.grid is None:  # the first look, three images a year
+            mine.grid = {**every_setting(green, dates, inside, around, [r["season"] for r in out["seasons"]]), "first_answer": out["answer"]}
         return out
 
     tool._judge = spy
     named = set((a.sites or "").split(",")) - {""}
     for s in json.loads((a.raw / "squares.json").read_text())[k::n]:
         path = a.raw / f"tool_{s['id']:02d}.json"
+        if a.part and s["part"] != a.part:
+            continue
+        if a.flagged and path.exists():
+            before = json.loads(path.read_text())
+            named = {k for k, v in before.items() if v["answer"] == "lasting loss" and "first_answer" not in v} or {"none"}
         if named:
             sites[s["id"]] = [v for v in sites[s["id"]] if v[0] in named]
         if not sites[s["id"]] or (path.exists() and not named):
