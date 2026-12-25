@@ -1470,6 +1470,272 @@
      "found": 0.5074
     }
    },
+   "by_area": [
+    {
+     "council": "County Durham",
+     "lat": 54.722,
+     "lon": -2.126,
+     "quiet": 31,
+     "false_flagged": 0,
+     "built": 0,
+     "built_found": 0,
+     "trees": 6,
+     "trees_found": 4
+    },
+    {
+     "council": "Herefordshire, County of",
+     "lat": 52.028,
+     "lon": -2.926,
+     "quiet": 33,
+     "false_flagged": 1,
+     "built": 0,
+     "built_found": 0,
+     "trees": 5,
+     "trees_found": 1
+    },
+    {
+     "council": "Kingston upon Hull, City of",
+     "lat": 53.796,
+     "lon": -0.316,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 2,
+     "built_found": 2,
+     "trees": 0,
+     "trees_found": 0
+    },
+    {
+     "council": "Lincolnshire",
+     "lat": 53.171,
+     "lon": -0.202,
+     "quiet": 29,
+     "false_flagged": 0,
+     "built": 4,
+     "built_found": 3,
+     "trees": 6,
+     "trees_found": 1
+    },
+    {
+     "council": "Surrey",
+     "lat": 51.197,
+     "lon": -0.616,
+     "quiet": 33,
+     "false_flagged": 1,
+     "built": 3,
+     "built_found": 3,
+     "trees": 12,
+     "trees_found": 2
+    },
+    {
+     "council": "Derbyshire",
+     "lat": 53.196,
+     "lon": -1.697,
+     "quiet": 31,
+     "false_flagged": 0,
+     "built": 0,
+     "built_found": 0,
+     "trees": 8,
+     "trees_found": 0
+    },
+    {
+     "council": "Dorset",
+     "lat": 50.76,
+     "lon": -2.637,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 0,
+     "built_found": 0,
+     "trees": 3,
+     "trees_found": 1
+    },
+    {
+     "council": "Gloucestershire",
+     "lat": 52.021,
+     "lon": -1.732,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 1,
+     "built_found": 1,
+     "trees": 3,
+     "trees_found": 0
+    },
+    {
+     "council": "Barnsley",
+     "lat": 53.541,
+     "lon": -1.532,
+     "quiet": 33,
+     "false_flagged": 1,
+     "built": 6,
+     "built_found": 6,
+     "trees": 5,
+     "trees_found": 0
+    },
+    {
+     "council": "Shropshire",
+     "lat": 52.467,
+     "lon": -2.623,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 0,
+     "built_found": 0,
+     "trees": 14,
+     "trees_found": 3
+    },
+    {
+     "council": "Cornwall",
+     "lat": 50.17,
+     "lon": -5.267,
+     "quiet": 31,
+     "false_flagged": 0,
+     "built": 1,
+     "built_found": 1,
+     "trees": 0,
+     "trees_found": 0
+    },
+    {
+     "council": "East Riding of Yorkshire",
+     "lat": 53.622,
+     "lon": -0.791,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 1,
+     "built_found": 0,
+     "trees": 0,
+     "trees_found": 0
+    },
+    {
+     "council": "Sunderland",
+     "lat": 54.899,
+     "lon": -1.483,
+     "quiet": 32,
+     "false_flagged": 1,
+     "built": 5,
+     "built_found": 3,
+     "trees": 5,
+     "trees_found": 1
+    },
+    {
+     "council": "Trafford",
+     "lat": 53.364,
+     "lon": -2.308,
+     "quiet": 32,
+     "false_flagged": 1,
+     "built": 0,
+     "built_found": 0,
+     "trees": 1,
+     "trees_found": 0
+    },
+    {
+     "council": "Derby",
+     "lat": 52.919,
+     "lon": -1.553,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 6,
+     "built_found": 5,
+     "trees": 0,
+     "trees_found": 0
+    },
+    {
+     "council": "North Lincolnshire",
+     "lat": 53.615,
+     "lon": -0.482,
+     "quiet": 29,
+     "false_flagged": 0,
+     "built": 0,
+     "built_found": 0,
+     "trees": 5,
+     "trees_found": 0
+    },
+    {
+     "council": "Lancashire",
+     "lat": 53.917,
+     "lon": -2.455,
+     "quiet": 28,
+     "false_flagged": 0,
+     "built": 0,
+     "built_found": 0,
+     "trees": 17,
+     "trees_found": 9
+    },
+    {
+     "council": "Wiltshire",
+     "lat": 51.126,
+     "lon": -2.195,
+     "quiet": 33,
+     "false_flagged": 2,
+     "built": 0,
+     "built_found": 0,
+     "trees": 0,
+     "trees_found": 0
+    },
+    {
+     "council": "Bournemouth, Christchurch and Poole",
+     "lat": 50.755,
+     "lon": -1.911,
+     "quiet": 31,
+     "false_flagged": 0,
+     "built": 3,
+     "built_found": 2,
+     "trees": 6,
+     "trees_found": 2
+    },
+    {
+     "council": "Cambridgeshire",
+     "lat": 52.523,
+     "lon": -0.092,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 5,
+     "built_found": 4,
+     "trees": 0,
+     "trees_found": 0
+    },
+    {
+     "council": "Sandwell",
+     "lat": 52.554,
+     "lon": -1.868,
+     "quiet": 31,
+     "false_flagged": 1,
+     "built": 3,
+     "built_found": 3,
+     "trees": 5,
+     "trees_found": 0
+    },
+    {
+     "council": "Kent",
+     "lat": 51.251,
+     "lon": 0.819,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 1,
+     "built_found": 1,
+     "trees": 11,
+     "trees_found": 1
+    },
+    {
+     "council": "Birmingham",
+     "lat": 52.37,
+     "lon": -1.872,
+     "quiet": 33,
+     "false_flagged": 0,
+     "built": 1,
+     "built_found": 1,
+     "trees": 0,
+     "trees_found": 0
+    },
+    {
+     "council": "Calderdale",
+     "lat": 53.73,
+     "lon": -1.991,
+     "quiet": 32,
+     "false_flagged": 0,
+     "built": 1,
+     "built_found": 0,
+     "trees": 2,
+     "trees_found": 0
+    }
+   ],
    "false_sites": [
     "41-05",
     "44-27",

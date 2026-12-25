@@ -14,6 +14,13 @@ STYLE = """body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;colo
 figcaption{font-size:13px;color:#555}table{border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #ddd;padding:4px 10px;text-align:right}th:first-child,td:first-child{text-align:left}small,.small{color:#555;font-size:13px}@media print{body{margin:0}}"""
 
 
+def brighter(a):
+    """The satellite colours, made lighter in the dark parts and hardly at all in the bright ones, so that bare ground keeps its colour."""
+    import numpy as np
+
+    return np.round(255 * (np.asarray(a, "f4") / 255) ** 0.65).astype("u1")
+
+
 def picture(p, size: int = 520) -> bytes:
     """One colour picture as PNG, enlarged, with the outline on it."""
     import numpy as np
@@ -21,7 +28,7 @@ def picture(p, size: int = 520) -> bytes:
 
     a = np.moveaxis(p["pixels"], 0, 2)
     k = max(1, round(size / max(a.shape[:2])))
-    im = Image.fromarray(np.clip(a.astype("f4") * 1.4, 0, 255).astype("u1")).resize((a.shape[1] * k, a.shape[0] * k), Image.NEAREST)
+    im = Image.fromarray(brighter(a)).resize((a.shape[1] * k, a.shape[0] * k), Image.NEAREST)
     g, (left, _, _, top) = ImageDraw.Draw(im), p["bounds"]
     for part in getattr(p["shape"], "geoms", [p["shape"]]):
         for ring in (part.exterior, *part.interiors):

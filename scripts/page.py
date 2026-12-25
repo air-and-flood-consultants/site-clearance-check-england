@@ -52,7 +52,7 @@ def bars(rows, top=1.0, fmt="{:.0%}") -> str:
     """Horizontal bars: ``(label, value, is_baseline)``. Baselines are grey."""
     out = []
     for label, value, base in rows:
-        w = max(0.5, 100 * value / top)
+        w = max(0.5, 100 * value / top) if value else 0
         out.append(
             f'<div class="bar{" base" if base else ""}"><span>{html.escape(label)}</span>'
             f'<div style="width:{w:.1f}%"></div><b>{fmt.format(value)}</b></div>'

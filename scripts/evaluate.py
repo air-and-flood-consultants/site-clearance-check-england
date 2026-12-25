@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from choose import QUIET, ROOT, can_judge, groups, judge, load, says, settle
+from pyproj import Transformer
 from try_settings import best, said, scores, spent
 
 METHODS = {
@@ -136,6 +137,11 @@ def detail(raw, whole, methods, least):
     # sites the tool would not answer for, with the losses among them counted as missed
     left = whole[~can_judge(whole)]
     t["left_out"] = {"sites": len(left), **{k: int(v.sum()) for k, v in groups(left).items()}, "with_them": all_three(whole.said.eq(LOSS), groups(whole))}
+    # area by area, for the map
+    centre = {s["id"]: Transformer.from_crs(27700, 4326, always_xy=True).transform(*s["centre"]) for s in json.loads((raw / "squares.json").read_text())}
+    t["by_area"] = [{"council": v.council.iloc[0], "lat": round(centre[q][1], 3), "lon": round(centre[q][0], 3),
+                     **{f"{a}{c}": int((m[v.index] & (called[v.index] | (c == ""))).sum()) for a, c, m in (("quiet", "", g["quiet"]), ("false", "_flagged", g["quiet"]), ("built", "", g["construction"]), ("built", "_found", g["construction"]), ("trees", "", g["trees"]), ("trees", "_found", g["trees"]))}}
+                    for q, v in b.groupby("square")]
     # what came of looking at the false alarms
     t["false_sites"] = sorted(b.index[called & g["quiet"]])
     t["looked_at"] = looked_at(b, t["false_sites"])
@@ -189,7 +195,6 @@ def main():
             for k, v in out[part]["methods"].items():
                 print(f"{k:10} {v['drop']} {v['second']} {v['share']} | false {v['false']['flagged']}/{v['false']['sites']} {v['false']['share']:.1%} {v['range']['quiet']} | trees {v['trees']['flagged']}/{v['trees']['sites']} {v['trees']['share']:.0%} "
                       f"| built {v['construction']['flagged']}/{v['construction']['sites']} {v['construction']['share']:.0%} {v['range']['construction']} | mean {v['found']:.3f} {v['range']['found']}")
-            print(json.dumps({k: v for k, v in out[part].items() if k != "methods"}))
     old = ROOT / "results/metrics.json"
     if old.exists():  # the check over the internet is a program of its own
         out.update({k: v for k, v in json.loads(old.read_text()).items() if k == "live"})

@@ -13,6 +13,7 @@ import io
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,7 @@ from shapely.geometry import mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from site_clearance import outline, tool  # noqa: E402
+from site_clearance import note, outline, tool  # noqa: E402
 
 PLACES = json.loads((ROOT / "scripts/examples.json").read_text())
 
@@ -31,7 +32,7 @@ def one(p, today):
     shape, _ = outline.read(p["site"], p.get("hectares"))
     pics = []
     for q in o.pop("pictures", []):
-        a = np.clip(np.moveaxis(q["pixels"], 0, 2) * 1.4, 0, 255).astype("u1")
+        a = note.brighter(np.moveaxis(q["pixels"], 0, 2))
         f = io.BytesIO()
         Image.fromarray(a).save(f, "JPEG", quality=88)
         g = mapping(q["shape"])
@@ -55,12 +56,11 @@ def main():
     a = ap.parse_args()
     path = ROOT / "data/examples.json"
     old = {x["name"]: x for x in json.loads(path.read_text())} if path.exists() else {}
-    for p in PLACES:
-        if a.only and a.only not in p["name"]:
-            continue
-        t = time.time()
-        x = old[p["name"]] = one(p, a.today)
-        print(f"\n{p['name']} ({time.time() - t:.0f} s)\n  {x['answer']['says']}\n  {x['answer']['warnings']}\n  green {[r['green_share'] for r in x['answer'].get('seasons', [])]}", flush=True)
+    todo, t = [p for p in PLACES if not a.only or a.only in p["name"]], time.time()
+    pool = ThreadPoolExecutor(3)
+    for p, x in zip(todo, pool.map(lambda p: one(p, a.today), todo)):
+        old[p["name"]] = x
+        print(f"\n{p['name']} (after {time.time() - t:.0f} s)\n {x['answer']['says']}\n  {x['answer']['warnings']}\n  green {[r['green_share'] for r in x['answer'].get('seasons', [])]}", flush=True)
         if "pictures" in x["answer"]:  # a look at both, beside the raw files
             ims = [Image.open(io.BytesIO(base64.b64decode(q["src"].split(",")[1]))).resize((420, 420)) for q in x["answer"]["pictures"]]
             w = Image.new("RGB", (850, 420), "white")

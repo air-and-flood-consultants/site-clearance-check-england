@@ -26,8 +26,9 @@ button.main{background:#1757ac;border-color:#1757ac;color:#fff}button:disabled{o
 .say{font-size:19px;line-height:1.4;border-left:4px solid #1757ac;padding:2px 14px;margin:14px 0;max-width:80ch}.two{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0}
 figure{margin:0;flex:1 1 300px;max-width:530px}figure svg{width:100%;display:block;border:1px solid var(--line);border-radius:6px}figcaption{font-size:14px;color:var(--ink2);padding-top:4px}
 .bars svg{width:100%;height:auto;font-size:13px;fill:#444}ul.plain{max-width:76ch;padding-left:20px}ul.plain li{margin:6px 0}.bar{grid-template-columns:minmax(110px,260px) 1fr 62px}
+.backs{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;font-size:15px}.backs span{color:var(--ink2)}
 @media(max-width:600px){.bars svg{font-size:19px}}
-@media print{#map,.bar1,#status,.tiles,button,h2,h2~*{display:none!important}#answer *{display:revert}#answer .two{display:flex!important}}
+@media print{#map,.bar1,.backs,#key,#status,.tiles,button,h2,h2~*{display:none!important}#answer *{display:revert}#answer .two{display:flex!important}}
 </style>"""
 
 CONTROLS = """</p><div class="bar1">
@@ -37,6 +38,9 @@ CONTROLS = """</p><div class="bar1">
 <label>Or open its outline<input id="file" type="file" accept=".geojson,.json,.kml"></label>
 <label>Date of the application, if any<input id="applied" type="date" min="2019-01-01"></label>
 <button id="go" class="main">Check this site</button></div><p class="lede" style="margin:0 0 8px">A new check reads 50 megabytes or more of satellite images. It takes a minute or two, and longer where a loss is suspected and has to be looked at twice."""
+NAMES = {"simple": "Two midsummer pictures", "near": "Two, less the change around", "midsummer": "One midsummer picture a year", "peak3": "Greenest of three a year", "tool": "This tool: three, then monthly", "either3": "Three a year, with moisture"}
+BACKS = """<div class="backs" role="group" aria-label="What the map shows"><b>On the map:</b> <label><input type="radio" name="back" value="before" disabled> Satellite picture before <span id="d-before"></span></label>
+<label><input type="radio" name="back" value="after" disabled> Satellite picture after <span id="d-after"></span></label> <label><input type="radio" name="back" value="plain" checked> Plain map</label> <label><input type="radio" name="back" value="tested"> Where we tested it</label></div>"""
 LAND = {"farmland": "Farmland", "meadow": "Meadow and grass", "mown": "Mown grass: pitches, golf, parks", "scrub": "Scrub and heath", "wood": "Woodland"}
 
 
@@ -54,7 +58,7 @@ def main():
     me, first = ways["tool"], m["first_test"]["methods"]
     land = json.loads((ROOT / "data/england.geojson").read_text())["features"][0]["geometry"]
     polys = land["coordinates"] if land["type"] == "MultiPolygon" else [land["coordinates"]]
-    data = {"settings": tool.settings(), "how_good": tool.how_good()["words"], "note": tool.NOTE, "law": tool.LAW, "edge": outline.EDGE, "part": outline.PART, "examples": json.loads((ROOT / "data/examples.json").read_text()), "england": polys}
+    data = {"settings": tool.settings(), "how_good": tool.how_good()["words"], "note": tool.NOTE, "law": tool.LAW, "edge": outline.EDGE, "part": outline.PART, "examples": json.loads((ROOT / "data/examples.json").read_text()), "tested": t["by_area"], "england": polys}
     f, r, looked = me["false"], me["range"], t["looked_at"]
     body = f"""<h2>How often is it wrong?</h2><p class="lede">We ran it on {f['sites']} sites with no known loss, in {m['squares']['fresh']} areas of England that played no part in making it. It called a loss at {f['flagged']} of them
 ({pc(f['share'], 1)}, and between {pc(r['quiet'][0], 1)} and {pc(r['quiet'][1], 1)} if other areas had been drawn). We then looked at the pictures of all {looked['sites']}: {looked['real_change']} really had changed and {looked['no_change']} had not.
@@ -62,7 +66,8 @@ The bars count every one of them against the tool. A full bar would be 5%.</p>""
     body += bars([(f"{LAND[k]} ({v['sites']} sites)", v["share"], False) for k, v in t["false_by_land"].items()], top=0.05, fmt="{:.1%}")
     body += f"""<p class="lede" style="margin-top:12px">On farmland, look at the pictures before anything else. In the dry summer of 2022 it called a loss at {t['dry_2022']['tool']['flagged']} of the {f['sites']} sites. Two midsummer pictures, compared the plain way, did so at {t['dry_2022']['simple']['flagged']}.</p>
 <h2>Is it better than comparing two pictures?</h2><p class="lede">All methods on the same test sites. The first column matters most: a wrong answer can point at an owner. The settings of each were chosen on other areas.</p>"""
-    body += table(["Method", "No known loss, but flagged", "Cleared for building, found", "Felled trees, found"], [[v["words"][0].upper() + v["words"][1:], of(v["false"], 1), of(v["construction"]), of(v["trees"])] for v in ways.values()])
+    body += table(["Method", "Flagged, no known loss", "Building sites found", "Felled trees found"], [[words, of(ways[k]["false"], 1), of(ways[k]["construction"]), of(ways[k]["trees"])] for k, words in NAMES.items()])
+    body += '<p class="lede" style="margin-top:12px">Three more methods are in the <a href="https://github.com/air-and-flood-consultants/site-clearance-check-england/blob/main/docs/METHOD.md">full table</a>.</p>'
     steps = t["in_steps"]
     body += f"""<p class="lede" style="margin-top:12px">Of the {me['construction']['sites'] - me['construction']['flagged']} building sites it did not call a loss, {steps['construction']['flagged']} were cleared a part at a time. There it says that the green cover "went down in smaller steps". It said so at {steps['quiet']['flagged']} of the {f['sites']} sites with no known loss.</p>
 <p class="lede">Adding a moisture band found more felled trees ({ways['either3']['trees']['flagged']} against {me['trees']['flagged']}) at about the same rate of false alarms. We had settled the method before this test, so we did not switch. Without the second look, at the stricter setting that needs, the tool did almost as well on building sites and found fewer felled trees.</p>
@@ -88,7 +93,7 @@ It suspects a loss where at least {pc(tool.settings()['share'])} of the site fel
                (f"{me['trees']['flagged']} of {me['trees']['sites']}", "patches of felled trees were found. So \"no loss seen\" is not proof that nothing went")],
         data=data,
         map_js=(ROOT / "scripts/check.js").read_text() + (ROOT / "scripts/page.js").read_text(),
-        legend_html=STYLE + '<p id="status" role="status"></p><div id="answer"></div>',
+        legend_html=STYLE + BACKS + '<div id="key"></div><p id="status" role="status"></p><div id="answer"></div>',
         body=body,
         footer="A screening from satellite images, not evidence on its own and not an ecological survey. Contains modified Copernicus Sentinel data 2018 to 2026, read from Element 84's public archive. Test sites from &copy; OpenStreetMap contributors (ODbL) and Global Forest Change "
         "(Hansen/UMD/Google/USGS/NASA, CC BY 4.0). Outline of England: Office for National Statistics, Open Government Licence v3.0. Contains OS data &copy; Crown copyright and database right 2026. Postcodes looked up with postcodes.io. Built by Air &amp; Flood Consultants. Code: Apache 2.0.",
