@@ -1,0 +1,11 @@
+[
+ {"name": "Havant Thicket reservoir, Hampshire", "site": "50.8890, -0.9760", "hectares": 60, "about": "x"},
+ {"name": "HS2 works, West Ruislip, London", "site": "51.5715, -0.4480", "hectares": 12, "about": "x"},
+ {"name": "HS2 Interchange, Solihull", "site": "52.4480, -1.7010", "hectares": 30, "about": "x"},
+ {"name": "A428 Black Cat junction, Bedfordshire", "site": "52.1870, -0.2950", "hectares": 12, "about": "x"},
+ {"name": "Sizewell C, Suffolk", "site": "52.2220, 1.6150", "hectares": 25, "about": "x"},
+ {"name": "Hyde Park, London", "site": "51.5085, -0.1640", "hectares": 30, "about": "x"},
+ {"name": "Kielder Forest, Northumberland", "site": "55.2100, -2.5600", "hectares": 20, "about": "x"},
+ {"name": "Farmland near Spalding, Lincolnshire", "site": "52.7600, -0.0600", "hectares": 6, "about": "x"},
+ {"name": "Trafalgar Square, London", "site": "51.5080, -0.1281", "hectares": 1, "about": "x"}
+]

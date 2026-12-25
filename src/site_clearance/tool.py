@@ -150,6 +150,8 @@ def check(site: str, hectares: float | None = None, applied: str | None = None, 
         green, dates = _stack(got, bounds, pool, source)
         out = _judge(green, dates, inside, around, now, s)
         out["site"] = {**base["site"], "pixels": pixels}
+        if size < s["small_hectares"]:
+            out["warnings"].append(f"This is a small site, only {pixels} squares of 10 metres. The edges are blurred, so the share and the dates are rough.")
         if out.get("loss"):
             y, gone = out["loss"]["season"], out.pop("gone")
             months = defaultdict(list)
@@ -201,7 +203,7 @@ def _judge(green, dates, inside, around, now, s) -> dict:
     if best:
         i, row, gone = best
         out.update(answer="lasting loss", gone=gone, loss={"season": row["season"], "share_of_site": row["lost_share"], "hectares": round(float(gone.sum()) / 100, 2),
-                                                             "other_seasons": [r["season"] for r in rows if r is not row and (r["lost_share"] or 0) >= s["share"]]})
+                                                             "greenness_before": round(float(np.median(before[i][gone]))), "greenness_after": round(float(np.median(peak[i][gone]))), "other_seasons": [r["season"] for r in rows if r is not row and (r["lost_share"] or 0) >= s["share"]]})
     elif rows[-1]["fell_share"] is not None and rows[-1]["fell_share"] >= s["share"]:
         out["answer"] = "fall in the latest season only"
     elif len(unseen) > 1:
@@ -216,6 +218,11 @@ def _judge(green, dates, inside, around, now, s) -> dict:
         out["warnings"].append(f"Too few clear views in {', '.join(map(str, unseen))}. A change in that season could be missed or dated a year out.")
     if started and s["least_green"] <= max(started) < 0.5 and out["answer"] == "no lasting loss seen":
         out["warnings"].append(f"Only {max(started):.0%} of the site was green in 2018 or 2019. The answer is about that part.")
+    if best and out["loss"]["greenness_after"] >= s["green_from"]:
+        out["warnings"].append(f"The ground that changed was still fairly green afterwards ({out['loss']['greenness_after']} on a scale from 0 to 100, against {out['loss']['greenness_before']} before). Grass where trees stood looks like this, and so does a poorer crop.")
+    back = [r["season"] for r in rows if r["lost_share"] is not None and r["lost_share"] < s["share"] <= r["fell_share"]]
+    if back:
+        out["warnings"].append(f"In {' and '.join(map(str, back))} much of the site was less green, and it had come back a season later. This is common on farmland. It can also be ground that was cleared and then grew weeds, so look at a picture of that season.")
     return out
 
 
@@ -228,7 +235,7 @@ def _words(out: dict, applied, now):
     a, law = out["answer"], dt.date(2020, 1, 30)
     if a == "lasting loss":
         q = out["loss"]
-        text = f"A lasting loss of green cover on {q['share_of_site']:.0%} of the site ({q['hectares']} hectares), first seen in the growing season of {q['season']}."
+        text = f"A lasting {'loss of' if q['greenness_after'] < settings()['green_from'] else 'fall in'} green cover on {q['share_of_site']:.0%} of the site ({q['hectares']} hectares), first seen in the growing season of {q['season']}."
         if q["between"]:
             text += f" It fell between the images of {day(q['between'][0])} and {day(q['between'][1])}."
             q["against_30_january_2020"] = _side(q["between"], law)

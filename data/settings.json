@@ -1,0 +1,10 @@
+{
+ "drop": 25,
+ "share": 0.2,
+ "green_from": 50,
+ "least_hectares": 0.1,
+ "least_pixels": 10,
+ "least_lost": 5,
+ "least_green": 0.2,
+ "small_hectares": 0.5
+}

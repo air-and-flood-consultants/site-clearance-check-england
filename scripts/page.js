@@ -31,17 +31,21 @@ else if(unseen.length>1){out.answer='cannot tell';out.why=`In ${unseen.length} o
 else if(!st.length||top<S.least_green){out.answer='cannot tell';out.why=`In 2018 and 2019 no more than ${pct(top)} of the site was green, so there was little to lose. Anything removed before 2018 cannot be seen.`}
 else out.answer='no lasting loss seen';
 if(unseen.length&&out.answer!=='cannot tell')out.warnings.push(`Too few clear views in ${unseen.join(', ')}. A change in that season could be missed or dated a year out.`);
-if(st.length&&top>=S.least_green&&top<.5&&out.answer==='no lasting loss seen')out.warnings.push(`Only ${pct(top)} of the site was green in 2018 or 2019. The answer is about that part.`);return out}
+if(st.length&&top>=S.least_green&&top<.5&&out.answer==='no lasting loss seen')out.warnings.push(`Only ${pct(top)} of the site was green in 2018 or 2019. The answer is about that part.`);
+if(best){const i=years.indexOf(best.r.season),v=q=>{const l=[];for(let p=0;p<N;p++)if(best.gone[p])l.push(q[p]);return Math.round(median(l))},q=out.loss;q.greenness_before=v(f[i].before);q.greenness_after=v(peak[i]);
+if(q.greenness_after>=S.green_from)out.warnings.push(`The ground that changed was still fairly green afterwards (${q.greenness_after} on a scale from 0 to 100, against ${q.greenness_before} before). Grass where trees stood looks like this, and so does a poorer crop.`)}
+const back=rows.filter(r=>r.lost_share!=null&&r.lost_share<S.share&&S.share<=r.fell_share).map(r=>r.season);
+if(back.length)out.warnings.push(`In ${back.join(' and ')} much of the site was less green, and it had come back a season later. This is common on farmland. It can also be ground that was cleared and then grew weeds, so look at a picture of that season.`);return out}
 
 const DAY=864e5,num=d=>Date.parse(d+'T00:00:00Z')/DAY,mean=v=>v.reduce((a,b)=>a+b,0)/v.length;
 function when(stack,dates,gone,around,year){const mid=(g,w,least)=>{const v=[];let n=0;for(let p=0;p<w.length;p++)if(w[p]){n++;if(g[p]!==NO)v.push(g[p])}return v.length>=Math.max(5,least*n)?median(v):NaN};
-const v=stack.map(g=>mid(g,gone,.6)-mid(g,around,.3)),t=dates.map(num),a=num(`${year-1}-07-01`),z=num(`${year}-09-30`),use=[],fall=[];
+const v=stack.map(g=>mid(g,gone,.6)-mid(g,around,.3)),t=dates.map(num),a=num(`${year-1}-04-01`),z=num(`${year}-09-30`),use=[],fall=[];
 v.forEach((q,i)=>{if(isNaN(q)||t[i]<a||t[i]>z)return;const past=[];for(const back of[365,730]){let k=-1,g0=1e9;v.forEach((r,j)=>{const g=Math.abs(t[j]-(t[i]-back));if(!isNaN(r)&&g<=40&&t[j]<a&&g<g0){g0=g;k=j}});if(k>=0)past.push(v[k])}if(past.length){use.push(i);fall.push(mean(past)-q)}});
 if(use.length<5)return null;let low=Infinity,at=0;for(let k=1;k<fall.length;k++){const p=fall.slice(0,k),q=fall.slice(k),b=mean(p),c=mean(q);if(c<=b)continue;const s=p.reduce((x,y)=>x+(y-b)**2,0)+q.reduce((x,y)=>x+(y-c)**2,0);if(s<low){low=s;at=k}}
 return at?[dates[use[at-1]],dates[use[at]],use.length]:null}
 
 const side=(b,d)=>b[1]<=d?'before':b[0]>=d?'after':'around';
-function words(o,applied){const a=o.answer;let t;if(a==='lasting loss'){const q=o.loss;t=`A lasting loss of green cover on ${pct(q.share_of_site)} of the site (${q.hectares} hectares), first seen in the growing season of ${q.season}.`;
+function words(o,applied){const a=o.answer;let t;if(a==='lasting loss'){const q=o.loss;t=`A lasting ${q.greenness_after<S.green_from?'loss of':'fall in'} green cover on ${pct(q.share_of_site)} of the site (${q.hectares} hectares), first seen in the growing season of ${q.season}.`;
 if(q.between){t+=` It fell between the images of ${day(q.between[0])} and ${day(q.between[1])}.`;const s=side(q.between,'2020-01-30');t+={before:' That is before 30 January 2020.',after:' That is after 30 January 2020.',around:' 30 January 2020 lies between those two images, so this cannot say which side of it the loss was.'}[s];
 if(applied){const s2=side(q.between,applied);t+={before:` That is before the application of ${day(applied)}.`,after:` That is after the application of ${day(applied)}.`,around:` The application of ${day(applied)} lies between those two images, so this cannot say which came first.`}[s2]}}
 else t+=' There were too few clear images to narrow the dates down.';if(q.other_seasons.length)t+=` Another part was lost in ${q.other_seasons.join(' and ')}.`}
@@ -64,6 +68,7 @@ const groups={};for(const i of found)for(const[p,q]of PARTS)if(p<=i.date.slice(5
 const list=Object.keys(groups).sort().map(k=>groups[k]);let k=0;const step=(text,n)=>()=>say(`${text}: ${++k} of ${n}`);
 const got=await clearest(list,b,m,w,h,6,step('Looking for views without cloud',list.length));if(!got.length)return{site,warnings:[],answer:'cannot tell',says:'Cannot tell. There was no clear view of the site.'};
 k=0;const st=await stackOf(got,b,step('Reading images',got.length)),out=judge(st.g,st.d,m,now);out.site={...site,pixels:m.n};
+if(size<S.small_hectares)out.warnings.push(`This is a small site, only ${m.n} squares of 10 metres. The edges are blurred, so the share and the dates are rough.`);
 if(out.loss){const y=out.loss.season,mm={};for(const i of found)if(`${y-2}-06-01`<=i.date&&i.date<=`${y}-09-30`)(mm[i.date.slice(0,7)]=mm[i.date.slice(0,7)]||[]).push(i);const l2=Object.keys(mm).sort().map(q=>mm[q]);k=0;
 const more=await clearest(l2,b,m,w,h,4,step('Looking for the dates of the change',l2.length));k=0;const s2=await stackOf(more,b,step('Reading images around the change',more.length)),t=when(s2.g,s2.d,out.gone,m.around,y);out.loss.between=t?t.slice(0,2):null;if(t)out.loss.images_used=t[2]}
 delete out.gone;say('Reading two pictures');const y=out.loss&&out.loss.season,vis=got.map(g=>g.v).filter(q=>q.files.visual),first=vis.filter(q=>!y||+q.date.slice(0,4)<y),lasts=vis.filter(q=>!y||+q.date.slice(0,4)>=y);

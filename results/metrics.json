@@ -1,0 +1,671 @@
+{
+ "squares": {
+  "choose": 16,
+  "test": 24
+ },
+ "sites": {
+  "choose": 648,
+  "test": 947,
+  "all": 1633
+ },
+ "methods": {
+  "simple": {
+   "words": "one midsummer image beside one from summer 2019",
+   "drop": 50,
+   "second": null,
+   "share": 0.5,
+   "chosen_on": {
+    "false": 0.0465,
+    "found": 0.3136
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 21,
+    "share": 0.0275
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 7,
+    "share": 0.1111
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 16,
+    "share": 0.2581
+   },
+   "found": 0.1846,
+   "range": {
+    "quiet": [
+     0.01,
+     0.049
+    ],
+    "trees": [
+     0.032,
+     0.278
+    ],
+    "construction": [
+     0.128,
+     0.388
+    ],
+    "found": [
+     0.112,
+     0.275
+    ]
+   }
+  },
+  "near": {
+   "words": "the same, less the change on the land around",
+   "drop": 35,
+   "second": null,
+   "share": 0.3,
+   "chosen_on": {
+    "false": 0.0097,
+    "found": 0.2909
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 21,
+    "share": 0.0275
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 13,
+    "share": 0.2063
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 32,
+    "share": 0.5161
+   },
+   "found": 0.3612,
+   "range": {
+    "quiet": [
+     0.014,
+     0.043
+    ],
+    "trees": [
+     0.096,
+     0.394
+    ],
+    "construction": [
+     0.355,
+     0.681
+    ],
+    "found": [
+     0.27,
+     0.471
+    ]
+   }
+  },
+  "midsummer": {
+   "words": "all our rules, but one midsummer image a year",
+   "drop": 50,
+   "second": null,
+   "share": 0.15,
+   "chosen_on": {
+    "false": 0.0078,
+    "found": 0.293
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 11,
+    "share": 0.0144
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 11,
+    "share": 0.1746
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 27,
+    "share": 0.4355
+   },
+   "found": 0.305,
+   "range": {
+    "quiet": [
+     0.007,
+     0.023
+    ],
+    "trees": [
+     0.1,
+     0.314
+    ],
+    "construction": [
+     0.274,
+     0.6
+    ],
+    "found": [
+     0.23,
+     0.388
+    ]
+   }
+  },
+  "peak3": {
+   "words": "greenest of three images a year (the tool)",
+   "drop": 25,
+   "second": null,
+   "share": 0.2,
+   "chosen_on": {
+    "false": 0.0097,
+    "found": 0.5989
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 19,
+    "share": 0.0249
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 19,
+    "share": 0.3016
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 52,
+    "share": 0.8387
+   },
+   "found": 0.5701,
+   "range": {
+    "quiet": [
+     0.012,
+     0.039
+    ],
+    "trees": [
+     0.14,
+     0.52
+    ],
+    "construction": [
+     0.755,
+     0.918
+    ],
+    "found": [
+     0.498,
+     0.68
+    ]
+   }
+  },
+  "either3": {
+   "words": "the same with moisture added",
+   "drop": 25,
+   "second": 40,
+   "share": 0.2,
+   "chosen_on": {
+    "false": 0.0097,
+    "found": 0.6323
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 20,
+    "share": 0.0262
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 21,
+    "share": 0.3333
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 52,
+    "share": 0.8387
+   },
+   "found": 0.586,
+   "range": {
+    "quiet": [
+     0.013,
+     0.042
+    ],
+    "trees": [
+     0.186,
+     0.524
+    ],
+    "construction": [
+     0.755,
+     0.918
+    ],
+    "found": [
+     0.519,
+     0.68
+    ]
+   }
+  },
+  "peak": {
+   "words": "greenest of every image",
+   "drop": 15,
+   "second": null,
+   "share": 0.3,
+   "chosen_on": {
+    "false": 0.0097,
+    "found": 0.6301
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 28,
+    "share": 0.0366
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 22,
+    "share": 0.3492
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 52,
+    "share": 0.8387
+   },
+   "found": 0.5939,
+   "range": {
+    "quiet": [
+     0.021,
+     0.054
+    ],
+    "trees": [
+     0.167,
+     0.556
+    ],
+    "construction": [
+     0.731,
+     0.923
+    ],
+    "found": [
+     0.514,
+     0.695
+    ]
+   }
+  },
+  "series": {
+   "words": "whole series, month by month",
+   "drop": 30,
+   "second": null,
+   "share": 0.3,
+   "chosen_on": {
+    "false": 0.0078,
+    "found": 0.552
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 12,
+    "share": 0.0157
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 15,
+    "share": 0.2381
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 50,
+    "share": 0.8065
+   },
+   "found": 0.5223,
+   "range": {
+    "quiet": [
+     0.007,
+     0.026
+    ],
+    "trees": [
+     0.14,
+     0.381
+    ],
+    "construction": [
+     0.646,
+     0.942
+    ],
+    "found": [
+     0.429,
+     0.615
+    ]
+   }
+  },
+  "either": {
+   "words": "every image with moisture added",
+   "drop": 25,
+   "second": 25,
+   "share": 0.25,
+   "chosen_on": {
+    "false": 0.0097,
+    "found": 0.6983
+   },
+   "false": {
+    "sites": 764,
+    "flagged": 23,
+    "share": 0.0301
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 25,
+    "share": 0.3968
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 52,
+    "share": 0.8387
+   },
+   "found": 0.6178,
+   "range": {
+    "quiet": [
+     0.017,
+     0.044
+    ],
+    "trees": [
+     0.28,
+     0.568
+    ],
+    "construction": [
+     0.731,
+     0.923
+    ],
+    "found": [
+     0.553,
+     0.704
+    ]
+   }
+  }
+ },
+ "tool": {
+  "settings": {
+   "drop": 25,
+   "share": 0.2
+  },
+  "false_by_land": {
+   "farmland": {
+    "sites": 177,
+    "flagged": 8,
+    "share": 0.0452
+   },
+   "meadow": {
+    "sites": 139,
+    "flagged": 3,
+    "share": 0.0216
+   },
+   "mown": {
+    "sites": 186,
+    "flagged": 4,
+    "share": 0.0215
+   },
+   "scrub": {
+    "sites": 119,
+    "flagged": 2,
+    "share": 0.0168
+   },
+   "wood": {
+    "sites": 143,
+    "flagged": 2,
+    "share": 0.014
+   }
+  },
+  "by_size": {
+   "0.1 to 0.5 hectares": {
+    "quiet": {
+     "sites": 292,
+     "flagged": 5,
+     "share": 0.0171
+    },
+    "trees": {
+     "sites": 26,
+     "flagged": 9,
+     "share": 0.3462
+    },
+    "construction": {
+     "sites": 13,
+     "flagged": 9,
+     "share": 0.6923
+    }
+   },
+   "0.5 to 2 hectares": {
+    "quiet": {
+     "sites": 266,
+     "flagged": 9,
+     "share": 0.0338
+    },
+    "trees": {
+     "sites": 28,
+     "flagged": 7,
+     "share": 0.25
+    },
+    "construction": {
+     "sites": 17,
+     "flagged": 15,
+     "share": 0.8824
+    }
+   },
+   "over 2 hectares": {
+    "quiet": {
+     "sites": 206,
+     "flagged": 5,
+     "share": 0.0243
+    },
+    "trees": {
+     "sites": 9,
+     "flagged": 3,
+     "share": 0.3333
+    },
+    "construction": {
+     "sites": 32,
+     "flagged": 28,
+     "share": 0.875
+    }
+   }
+  },
+  "false_by_season": {
+   "2020": 3,
+   "2021": 2,
+   "2022": 6,
+   "2023": 1,
+   "2024": 5,
+   "2025": 3
+  },
+  "construction_other_labels": {
+   "none": {
+    "sites": 10,
+    "flagged": 0,
+    "share": 0.0
+   },
+   "bare from the start": {
+    "sites": 17,
+    "flagged": 2,
+    "share": 0.1176
+   },
+   "last picture only": {
+    "sites": 7,
+    "flagged": 1,
+    "share": 0.1429
+   },
+   "unclear": {
+    "sites": 24,
+    "flagged": 7,
+    "share": 0.2917
+   }
+  },
+  "dry_2022": {
+   "simple": {
+    "sites": 764,
+    "flagged": 6,
+    "share": 0.0079
+   },
+   "near": {
+    "sites": 764,
+    "flagged": 22,
+    "share": 0.0288
+   },
+   "midsummer": {
+    "sites": 764,
+    "flagged": 1,
+    "share": 0.0013
+   },
+   "peak3": {
+    "sites": 764,
+    "flagged": 6,
+    "share": 0.0079
+   },
+   "either3": {
+    "sites": 764,
+    "flagged": 6,
+    "share": 0.0079
+   },
+   "peak": {
+    "sites": 764,
+    "flagged": 6,
+    "share": 0.0079
+   },
+   "series": {
+    "sites": 764,
+    "flagged": 3,
+    "share": 0.0039
+   },
+   "either": {
+    "sites": 764,
+    "flagged": 4,
+    "share": 0.0052
+   }
+  },
+  "dry_2022_grass": {
+   "simple": {
+    "sites": 325,
+    "flagged": 0,
+    "share": 0.0
+   },
+   "near": {
+    "sites": 325,
+    "flagged": 5,
+    "share": 0.0154
+   },
+   "peak3": {
+    "sites": 325,
+    "flagged": 2,
+    "share": 0.0062
+   }
+  },
+  "came_back": {
+   "quiet": {
+    "sites": 764,
+    "flagged": 35,
+    "share": 0.0458
+   },
+   "trees": {
+    "sites": 63,
+    "flagged": 10,
+    "share": 0.1587
+   },
+   "construction": {
+    "sites": 62,
+    "flagged": 2,
+    "share": 0.0323
+   }
+  },
+  "season_construction": {
+   "found": 52,
+   "same": 41,
+   "one_later": 7,
+   "one_earlier": 1,
+   "further": 3
+  },
+  "season_trees": {
+   "found": 19,
+   "same": 14,
+   "one_later": 4,
+   "one_earlier": 1,
+   "further": 0
+  },
+  "share_error": {
+   "median_size": 0.119,
+   "median": -0.096,
+   "within_0.2": 36,
+   "sites": 52
+  },
+  "other_settings": [
+   {
+    "drop": 20,
+    "share": 0.2,
+    "false": 0.0471,
+    "found": 0.6258
+   },
+   {
+    "drop": 20,
+    "share": 0.25,
+    "false": 0.038,
+    "found": 0.6019
+   },
+   {
+    "drop": 25,
+    "share": 0.15,
+    "false": 0.0327,
+    "found": 0.594
+   },
+   {
+    "drop": 25,
+    "share": 0.2,
+    "false": 0.0249,
+    "found": 0.5701
+   },
+   {
+    "drop": 25,
+    "share": 0.25,
+    "false": 0.0196,
+    "found": 0.5621
+   },
+   {
+    "drop": 30,
+    "share": 0.2,
+    "false": 0.0144,
+    "found": 0.5621
+   },
+   {
+    "drop": 30,
+    "share": 0.1,
+    "false": 0.0327,
+    "found": 0.5782
+   }
+  ],
+  "left_out": {
+   "sites": 22,
+   "quiet": 3,
+   "quiet_flagged": 0,
+   "losses": 0,
+   "with_them": {
+    "false": {
+     "sites": 767,
+     "flagged": 19,
+     "share": 0.0248
+    },
+    "trees": {
+     "sites": 63,
+     "flagged": 19,
+     "share": 0.3016
+    },
+    "construction": {
+     "sites": 62,
+     "flagged": 52,
+     "share": 0.8387
+    }
+   }
+  },
+  "false_sites": [
+   "07-20",
+   "10-09",
+   "10-38",
+   "11-27",
+   "11-31",
+   "31-29",
+   "32-22",
+   "33-10",
+   "33-15",
+   "33-19",
+   "33-28",
+   "34-18",
+   "36-09",
+   "36-20",
+   "36-39",
+   "37-14",
+   "37-17",
+   "38-08",
+   "38-09"
+  ],
+  "worth": {
+   "2": 0.407,
+   "5": 0.639,
+   "10": 0.789,
+   "20": 0.894
+  }
+ }
+}
