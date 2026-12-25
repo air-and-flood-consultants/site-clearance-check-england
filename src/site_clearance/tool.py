@@ -30,6 +30,7 @@ NOTE = (
     "This shows a loss of green cover seen from space, in squares of 10 metres. It cannot say who did it, why, or whether it was allowed. Trees may be lost to disease or storms, and planned works, "
     "a new crop, a solar farm or a dug pond look the same from above. It does not show the type or condition of the habitat. "
     "Two dates, where given, are where the greenness fell most. Work can have begun before them or gone on after. Smaller losses in other seasons are not counted. "
+    "Ground that fell in two seasons is in both steps and only once in the total, so the steps can add up to more. "
     "Look at the pictures, then at aerial photographs, before you rely on it."
 )
 

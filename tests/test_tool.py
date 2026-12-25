@@ -119,6 +119,13 @@ def test_the_first_loss_is_dated_and_not_only_the_largest(share):
     assert [p["date"][:4] for p in r["pictures"]] == ["2020", "2024"]
 
 
+def test_ground_that_fell_twice_is_counted_once():
+    r = ask(Sky(lambda d: 88 if d < "2020-11-20" else 55 if d < "2023-11-20" else 15))
+    q = r["loss"]
+    assert [(v["season"], v["share_of_site"]) for v in q["steps"]] == [(2021, 1.0), (2024, 1.0)] and q["share_of_site"] == 1.0
+    assert "only once in the total" in r["note"]
+
+
 def test_a_crop_is_not_named_as_an_early_step():
     class Crop(Two):  # the first part is only a crop: in 2021 and 2022 it is green in May alone, and the image of the spring part is from April
         def greenness(self, v, b, clear):
